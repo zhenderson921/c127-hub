@@ -292,7 +292,12 @@ contact for the real build, which is laid out in
 sending as each person through Gmail, and reading replies only on
 conversations the hub started. Zane also wants a way to add a Gmail
 conversation to the hub with one click later: a Gmail label first, possibly a
-Gmail add-on after.
+Gmail add-on after. The idea is kept, not started (2026-11-20). The model
+Zane liked is the Realcore Outlook plug-in: a side panel beside an open email
+that recognises the sender, shows their record and what they are tied to,
+saves the email as a note with a follow-up date, and adds an unknown sender
+as a new person. For C127 that is a Gmail add-on installed once by the
+Workspace admin; it needs the same Google setup as sending.
 
 Follow-ups are made by the database, not the app: a trigger on
 `vce_responses` (`route_vce_response()`) makes one `tasks` row per kind of
@@ -328,6 +333,25 @@ sidebar shows how many are still outstanding. Only the builder sees that page
 and that number: `profiles.is_builder`, set for Zane, and the `feedback`
 table's access rules send the rows to nobody else. The sender never sees the
 note or the status.
+
+## Usage
+
+Added 2026-11-29 at Zane's request, for three things: seeing who uses the
+tool, auditing, and having Claude read it to suggest fixes and features.
+`lib/live/track.ts` listens across the Live tool and writes to the `activity`
+table: each page opened, buttons clicked, which search box or filter was used,
+and errors (failed saves and page crashes). It must never hold anything a
+person typed or a family's or child's details: a search is "searched", a
+filter is its label without the value, an inside link is where it goes without
+its text, numbers become `#`, and anything inside `data-private` is skipped.
+Mark any new button or list that shows a record's name with `data-private`.
+Who did it is stamped by the database from the sign-in. Only the builder can
+read the table; `/live/usage` shows it by person, page, button and error. The
+team is told on the "Your account" page. To review usage, read `activity`
+(totals and labels, not people) alongside `change_log` and `feedback`.
+
+The Data check page's church names each list the records that use the name,
+as links (Judy's feedback, 2026-11-22).
 
 ## History and backups
 

@@ -35,6 +35,9 @@ export default function AccountPage() {
   return (
     <>
       <PageHeader title="Your account" sub={profile ? `Signed in as ${profile.email}.` : undefined} />
+      <p className="mb-4 max-w-3xl rounded-md border border-line bg-white p-3 text-sm text-ink-soft">
+        <strong className="text-ink">How the hub learns what to improve.</strong> It keeps a note of which pages, buttons and filters each person uses, and any error they run into, so the tool can be made better where people spend their time or get stuck. It does not keep anything you type, and only the person building the hub can see it.
+      </p>
       <div className="grid items-start gap-4 lg:grid-cols-2">
       <Panel title="Change your password">
         <form onSubmit={submit} className="space-y-3 p-4">

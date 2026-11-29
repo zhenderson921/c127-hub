@@ -213,7 +213,7 @@ function FollowUps({ items }: { items: Item[] }) {
               onMove={(i, to) => updateFollowUp(i.f.id, { stage: to as Stage })}
               tone={stageDot}
               card={(i) => (
-                <button className="block w-full text-left" onClick={() => setOpenId(i.f.id)}>
+                <button data-private className="block w-full text-left" onClick={() => setOpenId(i.f.id)}>
                   <div className="font-semibold text-brand-deep">{i.guest}</div>
                   <div className="mt-1"><Badge tone={trackTone(i.step?.track)}>{i.step?.track ?? 'Follow up'}</Badge></div>
                   <div className="mt-1 truncate text-xs text-ink-soft">{i.church || 'No church given'}</div>

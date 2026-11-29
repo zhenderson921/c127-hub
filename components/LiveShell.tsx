@@ -1,10 +1,13 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect } from 'react';
 import { FeedbackButton } from '@/components/live/FeedbackButton';
 import { ShellFrame, type NavGroup } from '@/components/ShellFrame';
 import { isOutstanding } from '@/lib/live/types';
 import { useLive } from '@/lib/live/store';
+import { track } from '@/lib/live/track';
 
 // Screens are added here one at a time as each piece moves onto real data.
 const NAV: NavGroup[] = [
@@ -24,6 +27,11 @@ const NAV: NavGroup[] = [
 export function LiveShell({ children }: { children: React.ReactNode }) {
   const { profile, ready, error, clearError, signOut, feedback } = useLive();
   const team = profile?.role === 'staff' || profile?.role === 'coach';
+  const path = usePathname();
+  // Each page opened is one line of usage. See lib/live/track.ts for what is and is not kept.
+  useEffect(() => {
+    if (ready && team) track('page');
+  }, [path, ready, team]);
 
   let body: React.ReactNode = children;
   if (!ready) {
@@ -54,7 +62,7 @@ export function LiveShell({ children }: { children: React.ReactNode }) {
                     items: [
                       ...(profile.isAdmin ? [{ href: '/live/users', label: 'Users' }, { href: '/live/history', label: 'History' }] : []),
                       // The number is how much feedback is still waiting to be dealt with.
-                      ...(profile.isBuilder ? [{ href: '/live/feedback', label: 'Feedback', badge: feedback.filter(isOutstanding).length }] : []),
+                      ...(profile.isBuilder ? [{ href: '/live/feedback', label: 'Feedback', badge: feedback.filter(isOutstanding).length }, { href: '/live/usage', label: 'Usage' }] : []),
                     ],
                   }]
                 : []),

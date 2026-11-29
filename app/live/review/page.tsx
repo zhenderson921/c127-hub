@@ -32,6 +32,14 @@ interface NameItem {
   guests: number;
   confidence: Confidence;
   candidates: Church[];
+  /** The records that use the name, so the person checking can open one and see what it is. */
+  records: NameRecord[];
+}
+interface NameRecord {
+  key: string;
+  as: string;
+  label: string;
+  href: string | null;
 }
 
 export default function DataCheckPage() {
@@ -43,19 +51,22 @@ export default function DataCheckPage() {
   const names = useMemo<NameItem[]>(() => {
     const waiting = new Set(roles.filter((r) => !r.churchId && (r.role === 'Advocate' || r.role === 'Point Person')).map((r) => r.personId));
     const m = new Map<string, NameItem>();
-    const add = (typed: string, field: 'home' | 'serving' | 'advocates' | 'guests') => {
+    const add = (typed: string, field: 'home' | 'serving' | 'advocates' | 'guests', rec: Omit<NameRecord, 'key'>) => {
       const key = typed.trim().toLowerCase();
       if (!key || gone.has(`church_name:${key}`)) return;
-      const item = m.get(key) ?? { key, name: typed.trim(), home: 0, serving: 0, advocates: 0, guests: 0, confidence: 'none' as Confidence, candidates: [] };
+      const item = m.get(key) ?? { key, name: typed.trim(), home: 0, serving: 0, advocates: 0, guests: 0, confidence: 'none' as Confidence, candidates: [], records: [] };
       item[field] += 1;
+      item.records.push({ ...rec, key: `${field}:${item.records.length}` });
       m.set(key, item);
     };
     for (const f of families) {
-      if (!f.homeChurchId && f.homeChurchText) add(f.homeChurchText, 'home');
-      if (!f.servingChurchId && f.servingChurchText) add(f.servingChurchText, 'serving');
+      if (!f.homeChurchId && f.homeChurchText) add(f.homeChurchText, 'home', { as: 'Home church of', label: f.name, href: `/live/families/${f.id}` });
+      if (!f.servingChurchId && f.servingChurchText) add(f.servingChurchText, 'serving', { as: 'Serving church of', label: f.name, href: `/live/families/${f.id}` });
     }
-    for (const p of people) if (!p.homeChurchId && p.homeChurchText && waiting.has(p.id)) add(p.homeChurchText, 'advocates');
-    for (const r of responses) if (!r.churchId && r.homeChurchText) add(r.homeChurchText, 'guests');
+    for (const p of people) if (!p.homeChurchId && p.homeChurchText && waiting.has(p.id)) add(p.homeChurchText, 'advocates', { as: 'Church of advocate', label: personName(p), href: `/live/people/${p.id}` });
+    for (const r of responses)
+      if (!r.churchId && r.homeChurchText)
+        add(r.homeChurchText, 'guests', { as: 'Church of Experience guest', label: `${r.firstName} ${r.lastName}`.trim() || 'A guest', href: r.personId ? `/live/people/${r.personId}` : null });
     const order: Record<Confidence, number> = { likely: 0, possible: 1, none: 2 };
     return [...m.values()]
       .map((item) => ({ ...item, ...matchName(item.name, churches) }))
@@ -224,6 +235,7 @@ function NameRow({ item, churches }: { item: NameItem; churches: Church[] }) {
   // A likely match is filled in ready to confirm. A possible one is left for the person to choose.
   const [choice, setChoice] = useState(item.confidence === 'likely' ? item.candidates[0].id : '');
   const [busy, setBusy] = useState(false);
+  const [showing, setShowing] = useState(false);
   const run = async (fn: () => Promise<boolean>) => {
     setBusy(true);
     await fn();
@@ -241,6 +253,19 @@ function NameRow({ item, churches }: { item: NameItem; churches: Church[] }) {
           <Badge tone={c.tone}>{c.label}</Badge>
         </div>
         <div className="mt-0.5 text-xs text-ink-soft">Typed as the {uses}</div>
+        <button className="mt-1 text-xs font-semibold text-brand-dark underline" aria-expanded={showing} onClick={() => setShowing(!showing)}>
+          {showing ? 'Hide the records' : item.records.length === 1 ? 'Show the record that uses this name' : `Show the ${num(item.records.length)} records that use this name`}
+        </button>
+        {showing && (
+          <ul data-private className="mt-2 max-h-56 space-y-1 overflow-y-auto rounded-md border border-line bg-paper p-2 text-sm">
+            {item.records.map((r) => (
+              <li key={r.key}>
+                <span className="text-ink-soft">{r.as}</span>{' '}
+                {r.href ? <Link href={r.href} className="font-semibold text-brand-deep underline decoration-brand/30 underline-offset-2 hover:decoration-brand">{r.label}</Link> : <span className="font-semibold">{r.label}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <select aria-label={`Which church is ${item.name}?`} className="field min-w-0 flex-1 basis-56" value={choice} onChange={(e) => setChoice(e.target.value)}>

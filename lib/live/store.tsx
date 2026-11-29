@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { loadProfile, type Profile } from '../db';
+import { startTracking, track } from '@/lib/live/track';
 import { supabaseBrowser } from '../supabase';
 import { churchColumns, familyColumns, loadLive, personColumns, toFeedback, toFollowUp, toNextStep, toCareCommunity, toChild, toChurch, toFamily, toInteraction, toMember, toPerson, toRole, toStaff } from './db';
 import { EMPTY, type CareCommunity, type Child, type Church, type ChurchRole, type Family, type LiveData, type Feedback, type FeedbackKind, type FollowUp, type MemberRelationship, type Method, type NextStep, type Person } from './types';
@@ -138,9 +139,13 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
           if (!cancelled) setData(loaded);
         } catch (e) {
           if (!cancelled) setError(`Could not load the live tool: ${(e as Error).message}`);
+          track('error', 'The live tool did not load', (e as Error).message);
         }
       }
-      if (!cancelled) setReady(true);
+      if (!cancelled) {
+        if (who.role === 'staff' || who.role === 'coach') startTracking();
+        setReady(true);
+      }
     })();
     return () => {
       cancelled = true;
@@ -155,6 +160,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       return await fn(sb);
     } catch (e) {
       setError(`${what} was not saved: ${(e as Error).message}`);
+      track('error', `${what} was not saved`, (e as Error).message);
       return null;
     }
   }, []);
