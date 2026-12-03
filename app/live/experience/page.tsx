@@ -6,7 +6,7 @@ import { DateFilter, fitsAll, type DateConditions } from '@/components/live/Date
 import { Insights } from '@/components/live/experience/Insights';
 import { EmailPreview } from '@/components/live/experience/EmailPreview';
 import { GuestDetail, stageTone, trackTone } from '@/components/live/experience/GuestDetail';
-import { Settings } from '@/components/live/experience/Settings';
+import { Settings, Workflow } from '@/components/live/experience/Settings';
 import { ChurchSelect } from '@/components/live/fields';
 import { ChurchLink, PersonLink } from '@/components/live/links';
 import { MultiFilter, type MatchMode } from '@/components/live/MultiFilter';
@@ -23,7 +23,7 @@ import { daysSince, fmtDateLong, num } from '@/lib/util';
 // said they would like to do, and who is following up with them. One card per
 // guest, with their follow-ups under it and one email that covers them all.
 
-const TABS = ['Follow-ups', "Guests' answers", 'Insights', 'Emails', 'Settings'] as const;
+const TABS = ['Follow-ups', "Guests' answers", 'Workflow', 'Insights', 'Emails', 'Settings'] as const;
 type Tab = (typeof TABS)[number];
 const PER = 50;
 const OPEN_STAGES: Stage[] = ['To do', 'Reached out', 'Responded'];
@@ -61,6 +61,7 @@ export default function ExperiencePage() {
       {tab === "Guests' answers" && <Answers />}
       {tab === 'Insights' && <Insights />}
       {tab === 'Emails' && <EmailPreview />}
+      {tab === 'Workflow' && <Workflow />}
       {tab === 'Settings' && <Settings />}
     </>
   );
