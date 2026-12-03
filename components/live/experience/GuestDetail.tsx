@@ -111,6 +111,17 @@ export function GuestDetail({ guest, onNext }: { guest: Guest; onNext?: () => vo
       {guest.phone && <Row label="Phone"><a data-private className="underline" href={`tel:${guest.phone}`}>{guest.phone}</a></Row>}
       <Row label="Church">{guest.church ? <ChurchLink id={guest.church.id}>{guest.churchText}</ChurchLink> : guest.churchText ? <>&ldquo;{guest.churchText}&rdquo; <span className="text-warn">(to confirm on Data check)</span></> : 'Not given'}</Row>
       <Row label="Answered">{fmtDateLong(guest.answered)}</Row>
+      {(guest.returning.earlierAnswers.length > 0 || guest.returning.roles.length > 0 || guest.returning.contactsBefore > 0) && (
+        <div className="mt-3 rounded-md border border-brand-mid bg-brand-light p-3 text-sm">
+          <div className="font-semibold">Already known to C127</div>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            {guest.returning.roles.length > 0 && <li>{guest.returning.roles.join(', ')}</li>}
+            {guest.returning.earlierAnswers.length > 0 && <li>Answered My Next Steps before, on {guest.returning.earlierAnswers.map((t) => fmtDateLong(new Date(t).getTime())).join(', ')}</li>}
+            {guest.returning.contactsBefore > 0 && <li>{guest.returning.contactsBefore} {guest.returning.contactsBefore === 1 ? 'contact' : 'contacts'} logged before this answer</li>}
+          </ul>
+          {guest.personId && <p className="mt-1 text-xs text-ink-soft">Their full history is on <PersonLink id={guest.personId}>their page</PersonLink>.</p>}
+        </div>
+      )}
 
       {guest.contactsSince.length > 0 && (
         <div className="mt-4 rounded-md border border-warn bg-warn-light/60 p-3 text-sm">

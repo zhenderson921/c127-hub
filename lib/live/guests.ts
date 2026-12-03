@@ -46,9 +46,11 @@ export interface Guest {
   catchUp: boolean;
   /** Contacts logged with them since they answered. */
   contactsSince: Interaction[];
+  /** Already known before they answered: earlier answers, and their other ties to C127. */
+  returning: { earlierAnswers: string[]; contactsBefore: number; roles: string[] };
 }
 
-export function buildGuests(d: Pick<LiveData, 'followUps' | 'responses' | 'nextSteps' | 'people' | 'churches' | 'staff' | 'interactions' | 'settings'>): Guest[] {
+export function buildGuests(d: Pick<LiveData, 'followUps' | 'responses' | 'nextSteps' | 'people' | 'churches' | 'staff' | 'interactions' | 'settings'> & Partial<Pick<LiveData, 'roles'>>): Guest[] {
   const stepByKey = new Map(d.nextSteps.map((n) => [n.key, n]));
   const responseById = new Map(d.responses.map((r) => [r.id, r]));
   const personById = new Map(d.people.map((p) => [p.id, p]));
@@ -57,6 +59,10 @@ export function buildGuests(d: Pick<LiveData, 'followUps' | 'responses' | 'nextS
   const cutoff = d.settings.catch_up_before ? ms(d.settings.catch_up_before) : 0;
   const contactsByPerson = new Map<string, Interaction[]>();
   for (const i of d.interactions) if (i.personId) contactsByPerson.set(i.personId, [...(contactsByPerson.get(i.personId) ?? []), i]);
+  const answersByPerson = new Map<string, string[]>();
+  for (const r of d.responses) if (r.personId) answersByPerson.set(r.personId, [...(answersByPerson.get(r.personId) ?? []), r.submittedAt]);
+  const rolesByPerson = new Map<string, string[]>();
+  for (const r of d.roles ?? []) rolesByPerson.set(r.personId, [...new Set([...(rolesByPerson.get(r.personId) ?? []), r.role])]);
 
   const groups = new Map<string, FollowUp[]>();
   for (const f of d.followUps) {
@@ -93,6 +99,11 @@ export function buildGuests(d: Pick<LiveData, 'followUps' | 'responses' | 'nextS
       answered,
       catchUp: cutoff > 0 && answered < cutoff,
       contactsSince: personId ? (contactsByPerson.get(personId) ?? []).filter((i) => ms(i.at) >= answered - 60_000) : [],
+      returning: {
+        earlierAnswers: personId ? (answersByPerson.get(personId) ?? []).filter((t) => ms(t) < answered - 60_000).sort() : [],
+        contactsBefore: personId ? (contactsByPerson.get(personId) ?? []).filter((i) => ms(i.at) < answered - 60_000).length : 0,
+        roles: personId ? rolesByPerson.get(personId) ?? [] : [],
+      },
     };
   });
 }

@@ -27,6 +27,9 @@ type Tab = (typeof TABS)[number];
 const PER = 50;
 const OPEN_STAGES: Stage[] = ['To do', 'Reached out', 'Responded'];
 
+/** Someone C127 already knew before this answer: an earlier answer, a role, or a logged contact. */
+const isReturning = (g: Guest) => g.returning.earlierAnswers.length > 0 || g.returning.roles.length > 0 || g.returning.contactsBefore > 0;
+
 export default function ExperiencePage() {
   const live = useLive();
   const [tab, setTab] = useSticky<Tab>('experience.tab2', 'Follow-ups');
@@ -209,7 +212,7 @@ function FollowUps({ guests }: { guests: Guest[] }) {
                     const st = guestStage(mine);
                     return (
                       <tr key={g.key} onClick={() => setOpenKey(g.key)} className="cursor-pointer border-b border-line last:border-0 hover:bg-brand-light/50">
-                        <td className="td" data-private>{g.personId ? <PersonLink id={g.personId}>{g.name}</PersonLink> : <span className="font-semibold">{g.name}</span>}{g.catchUp && <span className="ml-1.5"><Badge tone="gray">Catch-up</Badge></span>}</td>
+                        <td className="td" data-private>{g.personId ? <PersonLink id={g.personId}>{g.name}</PersonLink> : <span className="font-semibold">{g.name}</span>}{g.catchUp && <span className="ml-1.5"><Badge tone="gray">Catch-up</Badge></span>}{isReturning(g) && <span className="ml-1.5"><Badge tone="brand">Known</Badge></span>}</td>
                         <td className="td"><div className="flex flex-wrap gap-1">{g.tracks.map((t) => <Badge key={t} tone={trackTone(t)}>{t}</Badge>)}</div></td>
                         <td className="td" data-private>{g.church ? <ChurchLink id={g.church.id}>{g.churchText}</ChurchLink> : g.churchText ? <span className="text-ink-soft">&ldquo;{g.churchText}&rdquo;</span> : <span className="text-ink-faint">–</span>}</td>
                         <td className="td">{owners(mine)}</td>
@@ -240,7 +243,7 @@ function FollowUps({ guests }: { guests: Guest[] }) {
                   <div className="mt-1 flex flex-wrap gap-1">{g.tracks.filter((t) => t !== 'Already involved' || g.tracks.length === 1).map((t) => <Badge key={t} tone={trackTone(t)}>{t}</Badge>)}</div>
                   <div className="mt-1 truncate text-xs text-ink-soft">{g.churchText || 'No church given'}</div>
                   <div className="mt-0.5 flex justify-between gap-2 text-xs text-ink-soft"><span className="truncate">{owners(mine)}</span><span className="num shrink-0">{fmtDateLong(g.answered)}</span></div>
-                  {(reminderDue(mine) || g.catchUp) && <div className="mt-1 flex gap-1">{reminderDue(mine) && <Badge tone="warn">Reminder due</Badge>}{g.catchUp && <Badge tone="gray">Catch-up</Badge>}</div>}
+                  {(reminderDue(mine) || g.catchUp || isReturning(g)) && <div className="mt-1 flex gap-1">{reminderDue(mine) && <Badge tone="warn">Reminder due</Badge>}{g.catchUp && <Badge tone="gray">Catch-up</Badge>}{isReturning(g) && <Badge tone="brand">Known</Badge>}</div>}
                 </button>
               )}
             />
