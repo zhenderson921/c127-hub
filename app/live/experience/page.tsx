@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Board } from '@/components/live/Board';
 import { DateFilter, fitsAll, type DateConditions } from '@/components/live/DateFilter';
+import { Insights } from '@/components/live/experience/Insights';
 import { EmailPreview } from '@/components/live/experience/EmailPreview';
 import { GuestDetail, stageTone, trackTone } from '@/components/live/experience/GuestDetail';
 import { Settings } from '@/components/live/experience/Settings';
@@ -22,7 +23,7 @@ import { daysSince, fmtDateLong, num } from '@/lib/util';
 // said they would like to do, and who is following up with them. One card per
 // guest, with their follow-ups under it and one email that covers them all.
 
-const TABS = ['Follow-ups', "Guests' answers", 'Emails', 'Settings'] as const;
+const TABS = ['Follow-ups', "Guests' answers", 'Insights', 'Emails', 'Settings'] as const;
 type Tab = (typeof TABS)[number];
 const PER = 50;
 const OPEN_STAGES: Stage[] = ['To do', 'Reached out', 'Responded'];
@@ -36,7 +37,7 @@ export default function ExperiencePage() {
   const guests = useMemo(
     () => buildGuests(live),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [live.followUps, live.responses, live.nextSteps, live.people, live.churches, live.staff, live.interactions, live.settings],
+    [live.followUps, live.responses, live.nextSteps, live.people, live.churches, live.staff, live.interactions, live.settings, live.roles],
   );
   const waiting = guests.filter((g) => g.tasks.some((t) => t.f.stage === 'To do')).length;
   const moving = guests.filter((g) => !g.tasks.some((t) => t.f.stage === 'To do') && g.tasks.some((t) => isOpen(t.f.stage))).length;
@@ -58,6 +59,7 @@ export default function ExperiencePage() {
       </div>
       {tab === 'Follow-ups' && <FollowUps guests={guests} />}
       {tab === "Guests' answers" && <Answers />}
+      {tab === 'Insights' && <Insights />}
       {tab === 'Emails' && <EmailPreview />}
       {tab === 'Settings' && <Settings />}
     </>
