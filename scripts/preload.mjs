@@ -7,7 +7,9 @@
 //                                       and loads it in one all-or-nothing step
 //
 // Options:  --dir "<folder>"   where the spreadsheets are (default ../C127 Historic Docs)
-//           --only churches,advocates,families,experience   load just some of them
+//           --only churches,advocates,advocate-details,families,experience   load just some of them
+//                              (advocate-details: events, MLS and the monthly contact columns of
+//                              "Current Advocates", for advocates already in the hub)
 //
 // It reads the "Churches" and "Current Advocates" tabs of "Church Spreadsheet*.xlsx"
 // and the "Main Information" tab of "Family Spreadsheet*.xlsx". For the Experience it
@@ -35,7 +37,7 @@ const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
 const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const DIR = path.resolve(option('--dir', path.join(here, '..', '..', 'C127 Historic Docs')));
-const ONLY = option('--only', 'churches,advocates,families,experience').split(',').map((s) => s.trim());
+const ONLY = option('--only', 'churches,advocates,advocate-details,families,experience').split(',').map((s) => s.trim());
 const LOAD = flag('--load');
 
 // ---------------------------------------------------------------------------
@@ -208,6 +210,8 @@ class Hub {
     this.aliases = [...existing.church_aliases]; // { church_id, alias }
     this.peopleByEmail = new Map(); // "email|first" -> id
     this.peopleByName = new Map(); // "first last|church" -> id
+    this.peopleByFull = new Map(); // "first last" -> ids, to find someone whatever church they are under
+    this.details = []; // extra advocate columns, loaded after the rows above exist
     for (const p of existing.people) this.rememberPerson(p);
     this.roles = new Set(existing.person_roles.map((r) => `${r.person_id}|${r.role}|${r.church_id ?? ''}`));
     this.onboarded = new Set(existing.advocate_onboarding.map((r) => r.person_id));
@@ -225,6 +229,16 @@ class Hub {
   rememberPerson(p) {
     if (p.email) this.peopleByEmail.set(`${p.email.toLowerCase()}|${norm(p.first_name)}`, p.id);
     this.peopleByName.set(`${norm(p.first_name)} ${norm(p.last_name)}|${p.home_church_id ?? ''}`, p.id);
+    const full = `${norm(p.first_name)} ${norm(p.last_name)}`;
+    this.peopleByFull.set(full, [...(this.peopleByFull.get(full) ?? []), p.id]);
+  }
+
+  /** An advocate already in the hub (or added this run): by email and first name, else a full name only one person has. */
+  findAdvocate(first, last, mail) {
+    const byMail = mail ? this.peopleByEmail.get(`${mail}|${norm(first)}`) : null;
+    if (byMail) return byMail;
+    const ids = this.peopleByFull.get(`${norm(first)} ${norm(last)}`) ?? [];
+    return ids.length === 1 ? ids[0] : null;
   }
 
   /** The id of this person if they are already known, by email and first name, or by full name at the same church. */
@@ -322,7 +336,7 @@ function parseCoach(v) {
 function loadChurches(tab, hub, coachNames, tally) {
   const seen = new Set(hub.churches.map((c) => `${norm(c.name)}|${norm(c.campus)}`));
   for (const row of tab.rows) {
-    const name = text(tab.get(row, 'Church Name'));
+    const name = text(tab.get(row, 'Church Name', 'Church Name (Click link for myFAM CCVO)'));
     if (!name) continue;
     const campus = text(tab.get(row, 'Campus'));
     const key = `${norm(name)}|${norm(campus)}`;
@@ -348,7 +362,7 @@ function loadChurches(tab, hub, coachNames, tally) {
     const church = {
       id: randomUUID(), name, campus: campus || null, status, street: orNull(tab.get(row, 'Address')), unit: orNull(tab.get(row, 'Address 2')),
       town: orNull(tab.get(row, 'City')), state: state(tab.get(row, 'State')), zip: zip(tab.get(row, 'Zip')), county: orNull(tab.get(row, 'County')),
-      website: orNull(tab.get(row, 'Website')), social_handle: orNull(tab.get(row, 'FB/IG handle')),
+      website: orNull(tab.get(row, 'Website')), myfam_url: /^https?:\/\//i.test(text(tab.get(row, 'link for myFAM CCVO'))) ? text(tab.get(row, 'link for myFAM CCVO')) : null, social_handle: orNull(tab.get(row, 'FB/IG handle')),
       coach_id: coach.name ? hub.staffId(coach.name, coachNames) : null, coach_priority: coach.low ? 'Low' : 'Normal',
       fam_name: orNull(tab.get(row, 'FAM Name')), fam_activities: activities, launched_on: day(tab.get(row, 'FAM Start Date')),
       agreement_signed_on: day(tab.get(row, 'Agreement Sign Date')), next_step: nextStep, next_contact_on: nextOn, notes,
@@ -423,6 +437,138 @@ function loadAdvocates(tab, hub, tally) {
         promoted: yes(tab.get(row, 'Promoted')), next_contact_on: day(tab.get(row, 'Next contact date')), details: orNull(tab.get(row, 'Advocate details')),
       });
     }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Current Advocates tab, the rest of it: events, MLS, and the monthly contacts
+// ---------------------------------------------------------------------------
+// The checkbox columns that say someone came to something. "FLG Invite Follow Up" is a
+// to-do for staff, not attendance, so it is left out.
+const EVENT_COLUMNS = ['TBC Kickoff', 'TBC - March 7', 'FAM Leader Gathering - April 2026', 'myFAM Training 8/22/26', 'VCI Attendance', 'FAM Leader Gathering - Dec. 2026', 'VCE'];
+const EVENT_NAMES = { 'VCI Attendance': 'VCI', VCE: 'Vulnerable Child Experience' };
+// The monthly contact columns, with the month each one is about. The tab is for 2026.
+const CONTACT_YEAR = 2026;
+const CONTACT_COLUMNS = [
+  ['January Contact', 1], ['February Contact', 2], ['March Contact', 3], ['April Contact', 4], ['May Contact', 5], ['June Contact', 6],
+  ['July Contact', 7], ['Aug Contact', 8], ['Sept. Contact', 9], ['Oct. Contact', 10], ['Nov. Contact', 11], ['Dec. Contact', 12],
+];
+// The tab's "Contact Key", as the hub's contact methods. VM is an attempt, not a conversation.
+const CONTACT_CODES = {
+  T: 'Text', P: 'Call', IP: 'In person', E: 'Email', VM: 'Voicemail', VC: 'Call', OM: 'Call', AE: 'Event', CE: 'Event',
+  C: 'Mail', G: 'Note', MD: 'In person', CV: 'In person', CCC: 'In person', V: 'Social',
+};
+const CODE_WORDS = { AE: 'Advocate event', C: 'Card sent', G: 'Gift', MD: 'Meal delivery', CV: 'Care visit', CCC: 'Visited the Center', V: 'Video message', VC: 'Video call', OM: 'Online meeting', CE: 'Church event' };
+
+/** One cell of a monthly contact column as contacts: "2/5 P, 2/19 IP" is two. */
+function parseContacts(cell, month) {
+  if (cell instanceof Date) {
+    const d = day(cell);
+    return d ? [{ date: d, method: 'Note', reached: true, note: '' }] : [];
+  }
+  const raw = text(cell);
+  if (!raw) return [];
+  // Each comma-separated part is one contact ("2/5 P, 2/19 IP"). A part with no date adds to the one before it.
+  const re = /(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/;
+  const out = [];
+  for (const part of raw.split(/[,;]/).map((p) => p.trim()).filter(Boolean)) {
+    const m = part.match(re);
+    if (!m) {
+      if (out.length) out[out.length - 1].piece += ` ${part}`;
+      continue;
+    }
+    const mo = +m[1];
+    // "12/30" in the January column is the year before.
+    const year = m[3] ? (m[3].length === 2 ? 2000 + +m[3] : +m[3]) : mo > month + 1 ? CONTACT_YEAR - 1 : CONTACT_YEAR;
+    const date = valid(year, mo, +m[2]);
+    if (!date) continue;
+    out.push({ date, piece: `${part.slice(0, m.index)} ${part.slice(m.index + m[0].length)}` });
+  }
+  return out.map(({ date, piece: p }) => {
+    const piece = p.replace(/^[\s:.-]+|[\s:.-]+$/g, '').trim();
+    const codes = (piece.toUpperCase().match(/\b[A-Z]{1,3}\b/g) ?? []).filter((c) => CONTACT_CODES[c] && new RegExp(`\\b${c}\\b`).test(piece));
+    const lower = piece.toLowerCase();
+    let method = codes.length ? CONTACT_CODES[codes[0]] : 'Note';
+    if (!codes.length) {
+      if (/\btext/.test(lower)) method = 'Text';
+      else if (/voicemail|\bvm\b/.test(lower)) method = 'Voicemail';
+      else if (/\bcall|phone/.test(lower)) method = 'Call';
+      else if (/email/.test(lower)) method = 'Email';
+      else if (/attended|came to|gathering|kickoff|event/.test(lower)) method = 'Event';
+      else if (/lunch|coffee|met |meeting|visit/.test(lower)) method = 'In person';
+    }
+    const reached = method !== 'Voicemail' && !/unresponsive|no answer|no response|tried|didn.?t answer/.test(lower);
+    const words = codes.map((c) => CODE_WORDS[c]).filter(Boolean);
+    // The note keeps any words beyond the codes, plus what a code alone would lose (a gift, a card).
+    const rest = piece.replace(/\b[A-Z]{1,3}\b/g, (c) => (CONTACT_CODES[c] ? '' : c)).replace(/\s+/g, ' ').trim();
+    return { date, method, reached, note: [...words, rest].filter(Boolean).join('. ') };
+  });
+}
+
+/** "November 2024" or "June 2025 (C127)": the first of that month, with the words kept as a note. */
+function monthDay(v) {
+  const t = text(v);
+  const m = t.match(/^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z.]*\s+(\d{4})/i);
+  if (!m) return null;
+  const mo = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(m[1].toLowerCase()) + 1;
+  return valid(+m[2], mo, 1);
+}
+
+/** "12/7" in the next-contact column, read as the next such day on or after the tab's last month. */
+function nextContactDay(v) {
+  const d = day(v);
+  if (d) return d;
+  const m = text(v).match(/^(\d{1,2})\/(\d{1,2})\??$/);
+  if (!m) return null;
+  return valid(+m[1] >= 6 ? CONTACT_YEAR : CONTACT_YEAR + 1, +m[1], +m[2]);
+}
+
+function loadAdvocateDetails(tab, hub, fullCoachNames, tally) {
+  for (const row of tab.rows) {
+    const first = text(tab.get(row, 'First Name'));
+    const last = text(tab.get(row, 'Last Name'));
+    if (!first && !last) continue;
+    const id = hub.findAdvocate(first || last, first ? last : '', email(tab.get(row, 'Email')));
+    if (!id) {
+      tally.add('advocates not found in the hub by email or a unique name (skipped)');
+      continue;
+    }
+    const coach = parseCoach(tab.get(row, 'FAM Coach'));
+    const staffId = coach.name ? hub.staffId(coach.name, fullCoachNames) : null;
+    const events = EVENT_COLUMNS.filter((c) => yes(tab.get(row, c))).map((c) => EVENT_NAMES[c] ?? c);
+    const calling = text(tab.get(row, 'Calling All Advocates (monthly)'));
+    if (calling) events.push(`Calling All Advocates: ${calling.replace(/,$/, '')}`);
+    const contacts = [];
+    for (const [col, month] of CONTACT_COLUMNS) {
+      const cell = tab.get(row, col);
+      const found = parseContacts(cell, month);
+      if (text(cell) && !found.length) tally.add('monthly contact cells with no date to read (left out)');
+      found.forEach((c, i) => {
+        contacts.push({
+          key: `advocate-contact:${id}:${month}:${i}:${c.date}`, at: `${c.date}T12:00:00`, method: c.method, reached: c.reached,
+          summary: c.note ? `${c.note} (${col}, Current Advocates)` : `From ${col}, Current Advocates`, staff_id: staffId,
+        });
+      });
+    }
+    const clinicRaw = tab.get(row, 'Date Completed Clinic');
+    const clinicDay = day(clinicRaw) ?? monthDay(clinicRaw);
+    const birthday = tab.get(row, 'BIRTHDAY') instanceof Date ? day(tab.get(row, 'BIRTHDAY')) : null;
+    hub.details.push({
+      person_id: id, owner_id: staffId, events, birthday, shirt_size: text(tab.get(row, 'Shirt Size')) || null,
+      onboarding: {
+        mls_call: yes(tab.get(row, 'MLS (Call)')), mls_prayer: yes(tab.get(row, 'MLS (Prayer)')),
+        myfam_training_on: yes(tab.get(row, 'myFAM Training 8/22/26')) ? '2026-08-22' : null,
+        next_contact_on: nextContactDay(tab.get(row, 'Next contact date')),
+        clinic_completed_on: clinicDay, clinic_note: day(clinicRaw) ? null : orNull(clinicRaw),
+        pre_clinic_call_on: day(tab.get(row, 'Pre-Clinic Call date')), post_clinic_call_on: day(tab.get(row, 'Post Clinic Call date')),
+        fam_basics_completed_on: day(tab.get(row, 'Date Completed FAM Basics')),
+      },
+      contacts,
+    });
+    tally.add('advocates with details to fill in');
+    if (events.length) tally.add('advocates with events');
+    tally.add('monthly contacts for the contact log', contacts.length);
+    tally.add('of those, attempts (voicemail or no answer)', contacts.filter((c) => !c.reached).length);
   }
 }
 
@@ -794,7 +940,7 @@ async function main() {
   console.log(`Reading from ${DIR}`);
   const churchFile = findFile(/^church spreadsheet.*\.xlsx$/i);
   const familyFile = findFile(/^family spreadsheet.*\.xlsx$/i);
-  const wantChurchFile = ONLY.includes('churches') || ONLY.includes('advocates');
+  const wantChurchFile = ONLY.includes('churches') || ONLY.includes('advocates') || ONLY.includes('advocate-details');
   if (wantChurchFile && !churchFile) throw new Error('No "Church Spreadsheet….xlsx" in that folder.');
   if (ONLY.includes('families') && !familyFile) throw new Error('No "Family Spreadsheet….xlsx" in that folder.');
   const visitorFile = findFile(/^ccc_visitors.*\.xlsx$/i);
@@ -809,6 +955,7 @@ async function main() {
 
   const churchTab = ONLY.includes('churches') ? await readTab(churchFile, 'Churches', CHURCH_COLUMNS) : null;
   const advocateTab = ONLY.includes('advocates') ? await readTab(churchFile, 'Current Advocates', ADVOCATE_COLUMNS) : null;
+  const detailTab = ONLY.includes('advocate-details') ? advocateTab ?? (await readTab(churchFile, 'Current Advocates', ADVOCATE_COLUMNS)) : null;
   const familyTab = ONLY.includes('families') ? await readTab(familyFile, 'Main Information', FAMILY_COLUMNS) : null;
   const visitTab = ONLY.includes('experience') ? await readTab(visitorFile, 'VISITS', VISIT_COLUMNS) : null;
   const formTab = ONLY.includes('experience') ? await readTab(formFile, 'Form Responses 1', RESPONSE_COLUMNS) : null;
@@ -816,7 +963,7 @@ async function main() {
 
   // Full coach names from both tabs, so a first name on one row can be read as the person named in full on another.
   const coachNames = [...existing.coaches.map((c) => c.name)];
-  for (const tab of [churchTab, advocateTab]) if (tab) for (const row of tab.rows) coachNames.push(parseCoach(tab.get(row, 'FAM Coach')).name);
+  for (const tab of [churchTab, advocateTab ?? detailTab]) if (tab) for (const row of tab.rows) coachNames.push(parseCoach(tab.get(row, 'FAM Coach')).name);
   const fullCoachNames = [...new Set(coachNames.filter((n) => n.includes(' ')))];
 
   const tallies = {};
@@ -832,6 +979,7 @@ async function main() {
   // Churches first, so names typed on the other tabs can be matched to them.
   section('Churches', churchTab, (t) => loadChurches(churchTab, hub, fullCoachNames, t));
   section('Advocates', advocateTab, (t) => loadAdvocates(advocateTab, hub, t));
+  section('Advocate details', detailTab, (t) => loadAdvocateDetails(detailTab, hub, fullCoachNames, t));
   section('Families', familyTab, (t) => loadFamilies(familyTab, hub, t));
   // Guests last, so someone who is already a parent, advocate or pastor is recognised and not added twice.
   section('Center visits', visitTab, (t) => loadVisits(visitTab, hub, t));
@@ -843,12 +991,13 @@ async function main() {
   const totals = Object.fromEntries(Object.entries(hub.out).map(([t, rows]) => [t, rows.length]).filter(([, n]) => n));
   console.log('\nRows this would write, by table:');
   for (const [t, n] of Object.entries(totals)) console.log(`    ${String(n).padStart(5)}  ${t}`);
+  if (hub.details.length) console.log(`    ${String(hub.details.length).padStart(5)}  advocates whose blank details are filled in (and contacts added)`);
 
   if (!LOAD) {
     console.log('\nNothing was written. When the counts look right, run:  node scripts/preload.mjs --load');
     return;
   }
-  if (!Object.keys(totals).length) {
+  if (!Object.keys(totals).length && !hub.details.length) {
     console.log('\nNothing new to load.');
     return;
   }
@@ -857,10 +1006,19 @@ async function main() {
     console.log('Stopped. Nothing was written.');
     return;
   }
-  const { data, error } = await sb.rpc('import_records', { payload: hub.out });
-  if (error) throw new Error(`The load was refused and nothing was written: ${error.message}`);
-  console.log('\nLoaded:');
-  for (const [t, n] of Object.entries(data)) console.log(`    ${String(n).padStart(5)}  ${t}`);
+  if (Object.keys(totals).length) {
+    const { data, error } = await sb.rpc('import_records', { payload: hub.out });
+    if (error) throw new Error(`The load was refused and nothing was written: ${error.message}`);
+    console.log('\nLoaded:');
+    for (const [t, n] of Object.entries(data)) console.log(`    ${String(n).padStart(5)}  ${t}`);
+  }
+  if (hub.details.length) {
+    // After the rows above, so advocates added in this run get their details too.
+    const { data, error } = await sb.rpc('import_advocate_details', { rows: hub.details });
+    if (error) throw new Error(`The advocate details were refused and none were written: ${error.message}`);
+    console.log('\nAdvocate details filled in:');
+    for (const [t, n] of Object.entries(data)) console.log(`    ${String(n).padStart(5)}  ${t}`);
+  }
 }
 
 main().catch((e) => {

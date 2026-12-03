@@ -5,8 +5,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { loadProfile, type Profile } from '../db';
 import { startTracking, track } from '@/lib/live/track';
 import { supabaseBrowser } from '../supabase';
-import { churchColumns, familyColumns, loadLive, personColumns, toFeedback, toFollowUp, toNextStep, toCareCommunity, toChild, toChurch, toFamily, toInteraction, toMember, toPerson, toRole, toStaff } from './db';
-import { EMPTY, type CareCommunity, type Child, type Church, type ChurchRole, type Family, type LiveData, type Feedback, type FeedbackKind, type FollowUp, type MemberRelationship, type Method, type NextStep, type Person, type Staff } from './types';
+import { churchColumns, familyColumns, loadLive, onboardingColumns, personColumns, toOnboarding, toFeedback, toFollowUp, toNextStep, toCareCommunity, toChild, toChurch, toFamily, toInteraction, toMember, toPerson, toRole, toStaff } from './db';
+import { EMPTY, type CareCommunity, type Child, type Church, type ChurchRole, type Family, type LiveData, type Feedback, type FeedbackKind, type FollowUp, type MemberRelationship, type Method, type NextStep, type Onboarding, type Person, type Staff } from './types';
 
 export type FollowUpPatch = Partial<Pick<FollowUp, 'stage' | 'staffId' | 'queue' | 'outcome' | 'remindOn'>>;
 
@@ -67,6 +67,7 @@ interface LiveStore extends LiveData {
   addFamily: (f: NewFamily) => Promise<string | null>;
   updateFamily: (id: string, patch: Partial<Family>) => Promise<boolean>;
   updatePerson: (id: string, patch: Partial<Person>) => Promise<boolean>;
+  updateOnboarding: (personId: string, patch: Partial<Onboarding>) => Promise<boolean>;
   addChild: (c: Omit<Child, 'id' | 'inHome' | 'notes'>) => Promise<boolean>;
   removeChild: (id: string) => Promise<boolean>;
   startCareCommunity: (familyId: string) => Promise<boolean>;
@@ -296,6 +297,18 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
         if (!row) return false;
         const saved = changed(toPerson(row), patch);
         setData((d) => ({ ...d, people: d.people.map((p) => (p.id === id ? { ...p, ...saved } : p)) }));
+        return true;
+      },
+
+      updateOnboarding: async (personId, patch) => {
+        const row = await save('That change', async (sb) => {
+          const { data: out, error: err } = await sb.from('advocate_onboarding').update(onboardingColumns(patch)).eq('person_id', personId).select().single();
+          if (err) throw new Error(err.message);
+          return out;
+        });
+        if (!row) return false;
+        const saved = changed(toOnboarding(row), patch);
+        setData((d) => ({ ...d, onboarding: d.onboarding.map((o) => (o.personId === personId ? { ...o, ...saved } : o)) }));
         return true;
       },
 

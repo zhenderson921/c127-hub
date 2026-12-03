@@ -81,7 +81,32 @@ export interface Person {
   homeChurchId: string | null;
   /** Their church as typed, while it is not matched to a church in the list. */
   homeChurchText: string;
+  /** The staff member who looks after them (for an advocate, their FAM coach). */
+  ownerId: string | null;
+  /** Events they have been to, as named in the spreadsheet. */
+  events: string[];
   createdAt: string;
+}
+
+export const ONBOARDING_STEPS = ['Pre-Clinic', 'Post-Clinic', 'Active', 'On Hold', 'Inactive'] as const;
+export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
+
+/** An advocate's path through clinic and training. One per advocate with a matched church. */
+export interface Onboarding {
+  personId: string;
+  churchId: string;
+  step: OnboardingStep;
+  preClinicCallOn: string;
+  clinicCompletedOn: string;
+  clinicNote: string;
+  postClinicCallOn: string;
+  famBasicsCompletedOn: string;
+  myfamTrainingOn: string;
+  promoted: boolean;
+  nextContactOn: string;
+  details: string;
+  mlsCall: boolean;
+  mlsPrayer: boolean;
 }
 
 export interface PersonRole {
@@ -284,9 +309,10 @@ export interface LiveData {
   dismissed: string[];
   /** Settings the follow-up emails read, such as foster class dates and links. */
   settings: Record<string, string>;
+  onboarding: Onboarding[];
 }
 
-export const EMPTY: LiveData = { staff: [], churches: [], people: [], roles: [], families: [], members: [], children: [], careCommunities: [], interactions: [], nextSteps: [], responses: [], followUps: [], visits: [], feedback: [], userNames: {}, dismissed: [], settings: {} };
+export const EMPTY: LiveData = { staff: [], churches: [], people: [], roles: [], families: [], members: [], children: [], careCommunities: [], interactions: [], nextSteps: [], responses: [], followUps: [], visits: [], feedback: [], userNames: {}, dismissed: [], settings: {}, onboarding: [] };
 
 /** Age and age band worked out from the year of birth, so they never go stale. */
 export function ageBand(birthYear: number | null, year = new Date().getFullYear()): { age: number | null; band: string } {

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { all } from '../db';
-import type { CareCommunity, Child, Church, Family, FamilyMember, Feedback, FollowUp, Interaction, LiveData, NextStep, Person, PersonRole, Response, Staff, Visit } from './types';
+import type { CareCommunity, Child, Church, Family, FamilyMember, Feedback, FollowUp, Interaction, LiveData, NextStep, Onboarding, Person, PersonRole, Response, Staff, Visit } from './types';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const toStaff = (r: any): Staff => ({ id: r.id, name: r.name, team: r.team ?? '', email: r.email ?? '' });
@@ -13,8 +13,29 @@ export const toChurch = (r: any): Church => ({
 });
 
 export const toPerson = (r: any): Person => ({ id: r.id, firstName: r.first_name, lastName: r.last_name ?? '', email: r.email ?? '', phone: r.phone ?? '', street: r.street ?? '', city: r.city ?? '', state: r.state ?? '', zip: r.zip ?? '', county: r.county ?? '', notes: r.notes ?? '',
-  homeChurchId: r.home_church_id, homeChurchText: r.home_church_text ?? '', createdAt: r.created_at,
+  homeChurchId: r.home_church_id, homeChurchText: r.home_church_text ?? '', ownerId: r.owner_id ?? null, events: r.events ?? [], createdAt: r.created_at,
 });
+
+const dateOnly = (v: string | null) => (v ? String(v).slice(0, 10) : '');
+export const toOnboarding = (r: any): Onboarding => ({
+  personId: r.person_id, churchId: r.church_id, step: r.step, preClinicCallOn: dateOnly(r.pre_clinic_call_on), clinicCompletedOn: dateOnly(r.clinic_completed_on),
+  clinicNote: r.clinic_note ?? '', postClinicCallOn: dateOnly(r.post_clinic_call_on), famBasicsCompletedOn: dateOnly(r.fam_basics_completed_on),
+  myfamTrainingOn: dateOnly(r.myfam_training_on), promoted: !!r.promoted, nextContactOn: dateOnly(r.next_contact_on), details: r.details ?? '',
+  mlsCall: !!r.mls_call, mlsPrayer: !!r.mls_prayer,
+});
+
+export function onboardingColumns(p: Partial<Onboarding>): Record<string, unknown> {
+  const c: Record<string, unknown> = {};
+  const dates: [keyof Onboarding, string][] = [['preClinicCallOn', 'pre_clinic_call_on'], ['clinicCompletedOn', 'clinic_completed_on'], ['postClinicCallOn', 'post_clinic_call_on'], ['famBasicsCompletedOn', 'fam_basics_completed_on'], ['myfamTrainingOn', 'myfam_training_on'], ['nextContactOn', 'next_contact_on']];
+  for (const [k, col] of dates) if (p[k] !== undefined) c[col] = (p[k] as string) || null;
+  if (p.step !== undefined) c.step = p.step;
+  if (p.promoted !== undefined) c.promoted = p.promoted;
+  if (p.mlsCall !== undefined) c.mls_call = p.mlsCall;
+  if (p.mlsPrayer !== undefined) c.mls_prayer = p.mlsPrayer;
+  if (p.details !== undefined) c.details = orNull(p.details);
+  if (p.clinicNote !== undefined) c.clinic_note = orNull(p.clinicNote);
+  return c;
+}
 
 export const toRole = (r: any): PersonRole => ({ id: r.id, personId: r.person_id, role: r.role, churchId: r.church_id, title: r.title ?? '', status: r.status });
 
@@ -94,6 +115,7 @@ export function personColumns(p: Partial<Person>): Record<string, unknown> {
   if (p.county !== undefined) c.county = orNull(p.county);
   if (p.notes !== undefined) c.notes = orNull(p.notes);
   if (p.homeChurchId !== undefined) c.home_church_id = p.homeChurchId;
+  if (p.ownerId !== undefined) c.owner_id = p.ownerId;
   if (p.homeChurchText !== undefined) c.home_church_text = orNull(p.homeChurchText);
   return c;
 }
@@ -124,12 +146,13 @@ export function churchColumns(p: Partial<Church>): Record<string, unknown> {
 /** Read everything the Live tool shows. Row level security decides what comes back. */
 export async function loadLive(sb: SupabaseClient): Promise<LiveData> {
   /* eslint-disable @typescript-eslint/no-explicit-any */
-  const [staff, churches, people, roles, families, members, children, ccs, interactions, dismissals, nextSteps, responses, tasks, visits, feedback, profiles, settingRows] = await Promise.all([
+  const [staff, churches, people, roles, families, members, children, ccs, interactions, dismissals, nextSteps, responses, tasks, visits, feedback, profiles, settingRows, onboardingRows] = await Promise.all([
     all<any>(sb, 'coaches'), all<any>(sb, 'churches'), all<any>(sb, 'people'), all<any>(sb, 'person_roles'), all<any>(sb, 'families'),
     all<any>(sb, 'family_members'), all<any>(sb, 'children'), all<any>(sb, 'care_communities'), all<any>(sb, 'interactions', 'at'), all<any>(sb, 'review_dismissals', 'decided_at'),
     all<any>(sb, 'next_step_options', 'sort'), all<any>(sb, 'vce_responses', 'submitted_at'), all<any>(sb, 'tasks', 'due_on'), all<any>(sb, 'visits', 'visited_on'), all<any>(sb, 'feedback'),
     sb.from('profiles').select('id, full_name'),
     sb.from('hub_settings').select('key, value'),
+    sb.from('advocate_onboarding').select('*'),
   ]);
   /* eslint-enable @typescript-eslint/no-explicit-any */
   const userNames: Record<string, string> = {};
@@ -152,6 +175,7 @@ export async function loadLive(sb: SupabaseClient): Promise<LiveData> {
     userNames,
     dismissed: dismissals.map((d) => `${d.kind}:${d.key}`),
     // Read on its own: a database without the settings table still loads.
+    onboarding: (onboardingRows.data ?? []).map(toOnboarding),
     settings: Object.fromEntries((settingRows.data ?? []).map((r: { key: string; value: string }) => [r.key, r.value ?? ''])),
   };
 }
