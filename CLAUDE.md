@@ -440,10 +440,10 @@ importer.
 
 ## Built 2026-12-03 (second round, from the roadmap)
 
-Migrations `20261203010000_public_next_steps_form.sql` and
-`20261203020000_advocate_details.sql` are in the repo but **not applied** to
-the real project until Zane says so (the Supabase connector's approval prompt
-did not reach him; he ran SQL in the dashboard's editor instead).
+All three 2026-12-03 migrations were applied by Zane in the Supabase SQL
+editor (the connector's approval prompt did not reach him) and recorded in
+`supabase_migrations.schema_migrations`. Owners were then set in the app's
+data, the 39 MyFAM links loaded, and `reroute_follow_ups()` run once.
 
 - **My Next Steps form** (`/next-steps`, public, let through by
   `middleware.ts`). Guests never touch a table: `next_steps_form()` returns the
