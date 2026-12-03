@@ -112,7 +112,9 @@ Next.js 15 (App Router), React 19, TypeScript, Tailwind 3, Supabase
 - `app/(hub)/*` – the Prototype's screens: dashboard, my-work, families,
   churches, volunteers, map, experience, care, giving, reports, import, church,
   serve, request-help
-- `app/live/*` – the Live tool's screens: people, families, churches, review
+- `app/next-steps` – the public "My Next Steps" form (no sign-in; see below)
+- `app/live/*` – the Live tool's screens: today (each person's start page,
+  where `/live` lands), map, people, families, churches, review
   (Data check), experience (Experience follow-up), account (change password),
   users (admins only), history (admins can put changes back), feedback (the
   builder only). Each of people, families and
@@ -436,6 +438,56 @@ password typed by a person), the Live tool at phone width or as a coach or advoc
 child, a failed save, Google sign-in (not built), any real C127 file through an
 importer.
 
+## Built 2026-12-03 (second round, from the roadmap)
+
+Migrations `20261203010000_public_next_steps_form.sql` and
+`20261203020000_advocate_details.sql` are in the repo but **not applied** to
+the real project until Zane says so (the Supabase connector's approval prompt
+did not reach him; he ran SQL in the dashboard's editor instead).
+
+- **My Next Steps form** (`/next-steps`, public, let through by
+  `middleware.ts`). Guests never touch a table: `next_steps_form()` returns the
+  choices (`next_step_options.on_form`) and the churches that are not Closed,
+  and `submit_next_steps(jsonb)` checks the answer and saves it, so the usual
+  trigger makes the follow-ups. It links to a person by email or adds one, and
+  never changes an existing person. The same email on the same day (Eastern)
+  is one answer. A hidden "website" field catches bots. `vce_responses.social`
+  holds the social handle. Settings tab shows the link to share.
+- **Families filters** take several values; home type and child age have
+  any/all/only.
+- **Church MyFAM link** is editable on the church page; the preload reads the
+  newer Church Spreadsheet's "Church Name (Click link…)" and "link for myFAM
+  CCVO" columns.
+- **Catch-up**: "Work through the catch-up emails" on Follow-ups opens the
+  oldest-first queue; "Log it and open the next guest" steps through.
+- **Advocate details** (`--only advocate-details`, part of a full run):
+  events (`people.events`), MLS (Call)/(Prayer), myFAM training, coach
+  (`people.owner_id`), clinic month as written (`clinic_note`), and each
+  monthly contact cell as contact log entries (`interactions.import_key`
+  stops repeats) through `import_advocate_details()`, which only fills blanks.
+  Codes follow the tab's Contact Key; VM and "unresponsive" are attempts.
+  Shown and editable in the person page's Advocate panel.
+- **Map** (`/live/map`, `components/live/HubMap.tsx`, `lib/live/geo.ts`):
+  layers, zip filter and zip bubbles (click to list everyone there), a
+  drive-time area (Mapbox Isochrone) from an address, a dot or a clicked spot,
+  and the list of everyone inside. **Who is near** on a family page uses the
+  Matrix API for drive minutes to the closest FAM churches, advocates and
+  volunteers.
+- **Today** (`/live/today`): reminders due, new follow-ups, no reply after 7
+  days (with a nudge to copy), churches due a touchpoint, families at your
+  churches and advocates you coach not reached in 30 days.
+- **Known guests**: a guest card says when C127 already knew them (earlier
+  answers, roles, contacts before).
+- **Insights** tab on Experience: answers by month and county (guest's county,
+  else church's), center visits, what was ticked, likely to share, wall words,
+  and CSV downloads (counts by county; guest list for HubSpot/newsletter).
+
+Not tested in a browser on real data: everything in this section except the
+form, which was checked at phone width with the database calls stubbed.
+Still to do from the roadmap: the prayer request date (needs the family
+spreadsheet's column name), Promise Serves volunteers as history (needs
+`people.csv`'s columns), the family connect form (Betsey to send it).
+
 ## Known limits
 
 Live tool:
@@ -444,9 +496,12 @@ Live tool:
 - People are edited on the People screen (`/live/people`), which also has the
   combinable filters: tag or role, church, home type, county, city, contact
   details. A person cannot yet be added on their own, added to an existing
-  family, or given a new role; advocate onboarding dates have a table but no
-  screen.
-- No map or closest-church matching: nothing sets latitude and longitude yet.
+  family, or given a new role. Advocate onboarding is edited on the person's
+  page, and only exists once their church is matched.
+- The map only shows records whose address has been looked up: the "Place on
+  the map" button on `/live/map` (or a family's "Who is near" panel) looks
+  addresses up through Mapbox from the browser and saves lat/lng. Changing an
+  address clears its point so it is looked up again.
 - Every table is loaded into the browser at once. Fine for C127's size; the
   contact log is the first thing to page if Promise Serves history is loaded.
 - Nothing sends email or texts.
