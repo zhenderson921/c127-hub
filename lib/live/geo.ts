@@ -30,6 +30,66 @@ export async function geocode(address: string): Promise<LngLat | null> {
   return f.geometry.coordinates as LngLat;
 }
 
+/** Same rule as geocode(): a street-level match, or null. */
+function pointOf(f: { geometry?: { coordinates?: number[] }; properties?: { feature_type?: string } } | undefined): LngLat | null {
+  if (!f?.geometry?.coordinates) return null;
+  if (!['address', 'street', 'secondary_address', 'postcode'].includes(f.properties?.feature_type ?? '')) return null;
+  return f.geometry.coordinates as LngLat;
+}
+
+/**
+ * Points for many addresses at once. Uses Mapbox's batch lookup (up to 1,000
+ * addresses a request) and falls back to several single lookups at a time.
+ * onProgress gets how many are done so far.
+ */
+export async function geocodeMany(addresses: string[], onProgress?: (done: number) => void): Promise<(LngLat | null)[]> {
+  const out: (LngLat | null)[] = addresses.map(() => null);
+  if (!MAPBOX_TOKEN || !addresses.length) return out;
+  let done = 0;
+  try {
+    for (let i = 0; i < addresses.length; i += 1000) {
+      const chunk = addresses.slice(i, i + 1000);
+      const res = await fetch(`https://api.mapbox.com/search/geocode/v6/batch?access_token=${MAPBOX_TOKEN}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(chunk.map((q) => ({ q, country: 'us', limit: 1, proximity: HOME }))),
+      });
+      if (!res.ok) throw new Error(`batch ${res.status}`);
+      const json = await res.json();
+      const batch: { features?: unknown[] }[] = json.batch ?? [];
+      if (batch.length !== chunk.length) throw new Error('batch size');
+      batch.forEach((b, j) => (out[i + j] = pointOf(b.features?.[0] as Parameters<typeof pointOf>[0])));
+      done += chunk.length;
+      onProgress?.(done);
+    }
+    return out;
+  } catch {
+    // No batch access on this token: look the rest up one by one, eight at a time.
+  }
+  let next = done;
+  const worker = async () => {
+    while (next < addresses.length) {
+      const i = next++;
+      try {
+        out[i] = await geocode(addresses[i]);
+      } catch {
+        out[i] = null;
+      }
+      onProgress?.(++done);
+    }
+  };
+  await Promise.all(Array.from({ length: 8 }, worker));
+  return out;
+}
+
+/** Runs the tasks a few at a time. */
+export async function inParallel<T>(items: T[], run: (t: T) => Promise<void>, at = 8): Promise<void> {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(at, items.length) }, async () => {
+    while (next < items.length) await run(items[next++]);
+  }));
+}
+
 /** The area someone can drive to from a point within the given minutes. */
 export async function driveArea(from: LngLat, minutes: number): Promise<Feature<Polygon | MultiPolygon> | null> {
   if (!MAPBOX_TOKEN) return null;

@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { Feature, MultiPolygon, Polygon } from 'geojson';
 import { HubMap, type MapPoint, type ZipBubble } from '@/components/live/HubMap';
 import { PageHeader, Panel } from '@/components/ui';
-import { addressOf, driveArea, geocode, inArea, miles, MAPBOX_TOKEN, type LngLat } from '@/lib/live/geo';
+import { addressOf, driveArea, geocode, geocodeMany, inArea, inParallel, miles, MAPBOX_TOKEN, type LngLat } from '@/lib/live/geo';
 import { useSticky } from '@/lib/live/sticky';
 import { useLive } from '@/lib/live/store';
 import { personName } from '@/lib/live/types';
@@ -125,30 +125,61 @@ function MapView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params, families]);
 
-  async function placeAddresses() {
+  // Addresses Mapbox could not find, so the map does not ask about them every time.
+  const MISSED = 'c127.map.missed';
+  const missedSet = (): Set<string> => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(MISSED) || '[]'));
+    } catch {
+      return new Set();
+    }
+  };
+
+  async function placeAddresses(auto = false) {
+    const skip = auto ? missedSet() : new Set<string>();
+    const list = toPlace.filter((e) => !skip.has(e.address));
+    if (!list.length) return;
     setNote('');
+    setBusy(`Looking up ${list.length} addresses…`);
+    let points: (LngLat | null)[];
+    try {
+      points = await geocodeMany(list.map((e) => e.address), (n) => setBusy(`Looking up addresses: ${n} of ${list.length}`));
+    } catch (err) {
+      setBusy('');
+      setNote(err instanceof Error ? err.message : 'The address lookup stopped.');
+      return;
+    }
     let done = 0;
-    let missed = 0;
-    for (const e of toPlace) {
-      setBusy(`Looking up addresses: ${done + missed + 1} of ${toPlace.length}`);
-      try {
-        const at = await geocode(e.address);
-        if (!at) {
-          missed++;
-          continue;
-        }
-        const patch = { lng: at[0], lat: at[1] };
-        const ok = e.table === 'churches' ? await updateChurch(e.id, patch) : e.table === 'families' ? await updateFamily(e.id, patch) : await updatePerson(e.id, patch);
-        if (ok) done++;
-        else missed++;
-      } catch (err) {
-        setNote(err instanceof Error ? err.message : 'The address lookup stopped.');
-        break;
-      }
+    const missed: string[] = [];
+    const found = list.map((e, i) => ({ e, at: points[i] })).filter((x) => {
+      if (!x.at) missed.push(x.e.address);
+      return !!x.at;
+    });
+    setBusy(`Saving ${found.length} places…`);
+    await inParallel(found, async ({ e, at }) => {
+      const patch = { lng: at![0], lat: at![1] };
+      const ok = e.table === 'churches' ? await updateChurch(e.id, patch) : e.table === 'families' ? await updateFamily(e.id, patch) : await updatePerson(e.id, patch);
+      if (ok) done++;
+      else missed.push(e.address);
+      if (done % 25 === 0) setBusy(`Saving places: ${done} of ${found.length}`);
+    });
+    try {
+      localStorage.setItem(MISSED, JSON.stringify([...new Set([...missedSet(), ...missed])]));
+    } catch {
+      // Only means the map may ask about those addresses again.
     }
     setBusy('');
-    setNote((n) => n || `Placed ${done} on the map.${missed ? ` ${missed} addresses could not be found; check them on their records.` : ''}`);
+    setNote(`Placed ${done} on the map.${missed.length ? ` ${missed.length} addresses could not be found; check them on their records.` : ''}`);
   }
+
+  // New or changed addresses are placed by themselves when the map opens.
+  const autoRan = useRef(false);
+  useEffect(() => {
+    if (autoRan.current || !MAPBOX_TOKEN || !toPlace.length) return;
+    autoRan.current = true;
+    void placeAddresses(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toPlace.length]);
 
   async function findCenter(e: React.FormEvent) {
     e.preventDefault();
@@ -227,7 +258,7 @@ function MapView() {
               {toPlace.length > 0 ? (
                 <>
                   <p>{toPlace.length} records have an address that is not on the map yet{noAddress ? `, and ${noAddress} have no address` : ''}.</p>
-                  <button className="btn-ghost mt-2 w-full" disabled={!!busy || !MAPBOX_TOKEN} onClick={placeAddresses}>Place {toPlace.length} on the map</button>
+                  <button className="btn-ghost mt-2 w-full" disabled={!!busy || !MAPBOX_TOKEN} onClick={() => placeAddresses()}>Place {toPlace.length} on the map</button>
                 </>
               ) : (
                 <p>Every record with an address is on the map{noAddress ? `. ${noAddress} have no address` : ''}.</p>
