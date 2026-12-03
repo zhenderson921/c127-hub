@@ -9,7 +9,8 @@ import { trackTone } from './GuestDetail';
 
 const FIELDS: { key: string; label: string; help: string; long?: boolean; type?: string }[] = [
   { key: 'foster_dates', label: 'Upcoming foster info sessions', help: 'One per line, e.g. "Tuesday, January 6, 6:30 pm on Zoom". Every fostering email lists these.', long: true },
-  { key: 'foster_info_url', label: 'Info session sign-up link', help: 'Where guests register for a Family Partnerships info session.' },
+  { key: 'foster_info_url', label: 'Info session sign-up link (optional)', help: 'Where guests register for an info session. Without it, the email asks them to reply with the date they’d like.' },
+  { key: 'foster_training_dates', label: 'Upcoming Foster Parent Training (optional)', help: 'One per line. Listed after the info sessions as the next step.', long: true },
   { key: 'foster_cc_email', label: 'Copy on fostering emails (optional)', help: 'For example the Family Partnerships contact.', type: 'email' },
   { key: 'foster_adopt_url', label: 'Fostering videos page', help: 'Linked as "on our website".' },
   { key: 'give_url', label: 'Giving link', help: 'Linked as "give here".' },

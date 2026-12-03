@@ -291,7 +291,9 @@ and notes is the artifact https://claude.ai/artifact/SJRfBcUuTxLEfq9WtrnzJQ
   when nothing else was ticked. `reroute_follow_ups()` (admins, Settings
   tab) remakes untouched follow-ups under the current rules.
 - **Workflow** tab (2026-12-03, promised to Betsey): who gets each follow-up (the routing rows), reroute, "Hand over follow-ups" (moves open follow-ups from one person or queue to another, optionally one kind only) and open counts by owner. A single follow-up's owner is changed on the guest card.
-- **Settings** (`hub_settings`): foster info session dates, links, the
+- **Settings** (`hub_settings`): foster info session dates and Foster Parent
+  Training dates (`foster_training_dates`; without a sign-up link the email asks
+  guests to reply with the date they want, as C127's flyer does), links, the
   catch-up cutoff date and count. `churches.myfam_url` holds each church's
   MyFAM training link. Names of owners are set in the app, not the repo.
 - Reminders (`tasks.remind_on`), a catch-up/recent split, AND/OR/only
