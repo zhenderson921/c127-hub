@@ -4,12 +4,13 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { ContactLog } from '@/components/live/ContactLog';
+import { PsPersonPanel } from '@/components/live/PromiseServes';
 import { ChurchSelect } from '@/components/live/fields';
 import { ChurchLink, FamilyLink, NotFound, PersonLink } from '@/components/live/links';
 import { Badge, Panel } from '@/components/ui';
 import { churchLabel } from '@/lib/live/match';
 import { useLive } from '@/lib/live/store';
-import { personName, type Person } from '@/lib/live/types';
+import { ONBOARDING_STEPS, personName, type Onboarding, type OnboardingStep, type Person } from '@/lib/live/types';
 
 export default function PersonPage() {
   const { id } = useParams<{ id: string }>();
@@ -108,7 +109,7 @@ function PersonRecord({ p }: { p: Person }) {
                 ))}
                 {myFollowUps.map((f) => (
                   <li key={f.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-                    <span>Follow-up: {f.title}</span>
+                    <Link className="underline decoration-line underline-offset-2 hover:text-brand-dark" href={`/live/experience?guest=${f.responseId ?? `task:${f.id}`}`}>Follow-up: {f.title}</Link>
                     <Badge tone={f.stage === 'To do' ? 'warn' : f.stage === 'Step taken' ? 'good' : 'gray'}>{f.stage}</Badge>
                   </li>
                 ))}
@@ -116,6 +117,8 @@ function PersonRecord({ p }: { p: Person }) {
               </ul>
             </Panel>
           )}
+
+          <AdvocatePanel p={p} />
 
           <Panel title="Details">
             <div className="grid grid-cols-6 gap-2 p-4">
@@ -145,8 +148,76 @@ function PersonRecord({ p }: { p: Person }) {
           <Panel>
             <div className="px-4 pb-4 [&>div]:mt-4"><ContactLog about={{ personId: p.id }} entries={log} /></div>
           </Panel>
+          <div className="mt-4"><PsPersonPanel personId={p.id} /></div>
         </div>
       </div>
     </>
+  );
+}
+
+/** An advocate's coach, clinic and training dates, and the events they have been to. */
+function AdvocatePanel({ p }: { p: Person }) {
+  const { onboarding, staff, roles, updateOnboarding, updatePerson } = useLive();
+  const ob = onboarding.find((o) => o.personId === p.id);
+  const isAdvocate = roles.some((r) => r.personId === p.id && (r.role === 'Advocate' || r.role === 'Point Person'));
+  const [details, setDetails] = useState(ob?.details ?? '');
+  if (!ob && !isAdvocate && !p.events.length) return null;
+  const date = (k: keyof Onboarding, label: string) => (
+    <div>
+      <label htmlFor={`ob-${k}`} className="label">{label}</label>
+      <input id={`ob-${k}`} type="date" className="field" value={(ob?.[k] as string) ?? ''} onChange={(e) => updateOnboarding(p.id, { [k]: e.target.value })} />
+    </div>
+  );
+  const check = (k: 'promoted' | 'mlsCall' | 'mlsPrayer', label: string) => (
+    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!ob?.[k]} onChange={(e) => updateOnboarding(p.id, { [k]: e.target.checked })} />{label}</label>
+  );
+  return (
+    <Panel title="Advocate">
+      <div className="grid grid-cols-2 gap-2 p-4">
+        <div>
+          <label htmlFor="ob-coach" className="label">FAM coach</label>
+          <select id="ob-coach" className="field" value={p.ownerId ?? ''} onChange={(e) => updatePerson(p.id, { ownerId: e.target.value || null })}>
+            <option value="">None yet</option>
+            {staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+        </div>
+        {ob ? (
+          <>
+            <div>
+              <label htmlFor="ob-step" className="label">Where they are</label>
+              <select id="ob-step" className="field" value={ob.step} onChange={(e) => updateOnboarding(p.id, { step: e.target.value as OnboardingStep })}>
+                {ONBOARDING_STEPS.map((s) => <option key={s}>{s}</option>)}
+              </select>
+            </div>
+            {date('preClinicCallOn', 'Pre-clinic call')}
+            <div>
+              {date('clinicCompletedOn', 'Clinic completed')}
+              {ob.clinicNote && <p className="mt-0.5 text-xs text-ink-soft">The spreadsheet said: {ob.clinicNote}</p>}
+            </div>
+            {date('postClinicCallOn', 'Post-clinic call')}
+            {date('famBasicsCompletedOn', 'FAM Basics completed')}
+            {date('myfamTrainingOn', 'MyFAM training')}
+            {date('nextContactOn', 'Next contact')}
+            <div className="col-span-2 flex flex-wrap gap-x-5 gap-y-1 pt-1">
+              {check('promoted', 'Promoted')}
+              {check('mlsCall', 'MLS (Call)')}
+              {check('mlsPrayer', 'MLS (Prayer)')}
+            </div>
+            <div className="col-span-2">
+              <label htmlFor="ob-details" className="label">Advocate details</label>
+              <textarea id="ob-details" className="field" rows={2} value={details} onChange={(e) => setDetails(e.target.value)} onBlur={() => details !== ob.details && updateOnboarding(p.id, { details })} />
+            </div>
+          </>
+        ) : (
+          <p className="col-span-2 text-sm text-ink-soft">Clinic and training dates appear once their church is matched on the Data check page.</p>
+        )}
+        {p.events.length > 0 && (
+          <div className="col-span-2">
+            <div className="label">Events they came to</div>
+            <div className="flex flex-wrap gap-1.5">{p.events.map((e) => <Badge key={e} tone="brand">{e}</Badge>)}</div>
+          </div>
+        )}
+      </div>
+    </Panel>
   );
 }

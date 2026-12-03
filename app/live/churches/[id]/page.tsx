@@ -3,6 +3,7 @@
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { ContactLog, lastContact } from '@/components/live/ContactLog';
+import { PsChurchPanel } from '@/components/live/PromiseServes';
 import { FamilyLink, NotFound, PersonLink } from '@/components/live/links';
 import { Badge, Panel, Row } from '@/components/ui';
 import { useLive } from '@/lib/live/store';
@@ -37,6 +38,7 @@ function ChurchRecord({ church }: { church: Church }) {
   const [nextStep, setNextStep] = useState(church.nextStep);
   const [activities, setActivities] = useState(church.famActivities.join(', '));
   const [notes, setNotes] = useState(church.notes);
+  const [myfam, setMyfam] = useState(church.myfamUrl);
   const [person, setPerson] = useState<{ firstName: string; lastName: string; email: string; phone: string; role: ChurchRole; title: string }>({ firstName: '', lastName: '', email: '', phone: '', role: 'Advocate', title: '' });
   const [addingPerson, setAddingPerson] = useState(false);
   const address = [church.street, [church.city, [church.state, church.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(', ');
@@ -184,6 +186,11 @@ function ChurchRecord({ church }: { church: Church }) {
                 <input id="cd-act" className="field" placeholder="Care Communities - Foster, CarePortal" value={activities} onChange={(e) => setActivities(e.target.value)} onBlur={saveActivities} />
               </div>
               <div className="col-span-2">
+                <label htmlFor="cd-myfam" className="label">MyFAM training link</label>
+                <input id="cd-myfam" type="url" className="field" placeholder="https://" value={myfam} onChange={(e) => setMyfam(e.target.value)} onBlur={() => myfam.trim() !== church.myfamUrl && updateChurch(church.id, { myfamUrl: myfam.trim() })} />
+                <p className="mt-0.5 text-xs text-ink-soft">Guests from this church who want to serve get this link in their follow-up email.</p>
+              </div>
+              <div className="col-span-2">
                 <label htmlFor="cd-step" className="label">Next step</label>
                 <input id="cd-step" className="field" value={nextStep} onChange={(e) => setNextStep(e.target.value)} onBlur={() => nextStep !== church.nextStep && updateChurch(church.id, { nextStep })} />
               </div>
@@ -196,6 +203,7 @@ function ChurchRecord({ church }: { church: Church }) {
           <Panel>
             <div className="px-4 pb-4 [&>div]:mt-4"><ContactLog about={{ churchId: church.id }} entries={log} /></div>
           </Panel>
+          <PsChurchPanel churchId={church.id} />
         </div>
       </div>
     </>

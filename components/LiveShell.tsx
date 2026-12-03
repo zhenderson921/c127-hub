@@ -14,13 +14,15 @@ const NAV: NavGroup[] = [
   {
     group: 'People',
     items: [
+      { href: '/live/today', label: 'Today' },
       { href: '/live/people', label: 'People' },
       { href: '/live/families', label: 'Families' },
       { href: '/live/churches', label: 'Churches' },
+      { href: '/live/map', label: 'Map' },
     ],
   },
   { group: 'Ministry', items: [{ href: '/live/experience', label: 'Experience follow-up' }] },
-  { group: 'Data', items: [{ href: '/live/review', label: 'Data check' }] },
+  { group: 'Data', items: [{ href: '/live/review', label: 'Data check' }, { href: '/live/promise-serves', label: 'Promise Serves' }] },
 ];
 
 /** The Live tool: C127's real records, built piece by piece. */

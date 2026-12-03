@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { lastContact } from '@/components/live/ContactLog';
+import { MultiFilter, type MatchMode } from '@/components/live/MultiFilter';
 import { DateFilter, fitsAll, toMs, type DateConditions } from '@/components/live/DateFilter';
 import { ChurchSelect, HomeTypePicker } from '@/components/live/fields';
 import { ChurchLink, FamilyLink } from '@/components/live/links';
@@ -21,13 +22,16 @@ export default function LiveFamiliesPage() {
   const router = useRouter();
   // Search, filters and page are kept while you click into a family and come back.
   const [q, setQ] = useSticky('families.q', '');
-  const [care, setCare] = useSticky('families.care', 'All');
-  const [type, setType] = useSticky('families.type', 'All');
-  const [county, setCounty] = useSticky('families.county', 'All');
+  // Each of these takes several values. Home type and child age can also ask for all of them together.
+  const [care, setCare] = useSticky<string[]>('families.careMulti', []);
+  const [type, setType] = useSticky<string[]>('families.typeMulti', []);
+  const [typeMode, setTypeMode] = useSticky<MatchMode>('families.typeMode', 'any');
+  const [county, setCounty] = useSticky<string[]>('families.countyMulti', []);
   const [conn, setConn] = useSticky('families.conn', 'All');
   const [dates, setDates] = useSticky<DateConditions>('families.dates', {});
   const [kids, setKids] = useSticky('families.kids', 'Any');
-  const [age, setAge] = useSticky('families.age', 'Any');
+  const [age, setAge] = useSticky<string[]>('families.ageMulti', []);
+  const [ageMode, setAgeMode] = useSticky<MatchMode>('families.ageMode', 'any');
   const [sort, setSort] = useSticky<SortState>('families.sort', { by: 'family', dir: 1 });
   const [page, setPage] = useSticky('families.page', 0);
   const [adding, setAdding] = useState(false);
@@ -84,17 +88,25 @@ export default function LiveFamiliesPage() {
     return { connected: lc.reached, attempt: lc.attempt, next: toMs(f.nextContactOn), added: toMs(f.createdAt), launched: launchedBy[f.id] ?? null };
   };
 
+  const careFits = (f: (typeof families)[number]) => {
+    const closed = f.familyStatus === 'Closed';
+    if (!care.length) return !closed;
+    return (care.includes('Closed families') && closed) || (!closed && care.includes(labels[f.id]));
+  };
+  const setFits = (have: readonly string[], picked: string[], mode: MatchMode) =>
+    !picked.length ||
+    (mode === 'all' ? picked.every((v) => have.includes(v)) : mode === 'only' ? have.length > 0 && have.every((v) => picked.includes(v)) : picked.some((v) => have.includes(v)));
+
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return families.filter(
       (f) =>
-        !(f.familyStatus === 'Closed' && care !== 'Closed families') &&
-        (care === 'All' || care === 'Closed families' ? care === 'All' || f.familyStatus === 'Closed' : labels[f.id] === care) &&
-        (type === 'All' || f.homeTypes.includes(type as HomeType)) &&
-        (county === 'All' || f.county === county) &&
+        careFits(f) &&
+        setFits(f.homeTypes, type, typeMode) &&
+        (!county.length || county.includes(f.county)) &&
         kidsMatch(kidCount[f.id] || 0) &&
         fitsAll(datesOf(f), dates) &&
-        (age === 'Any' || !!bandsBy[f.id]?.has(age)) &&
+        setFits(Array.from(bandsBy[f.id] ?? []), age, ageMode) &&
         (conn === 'All' || (conn === 'Served by a church' ? !!f.servingChurchId : !f.servingChurchId)) &&
         (!needle ||
           f.name.toLowerCase().includes(needle) ||
@@ -106,7 +118,7 @@ export default function LiveFamiliesPage() {
           (f.homeChurchId && churchById[f.homeChurchId]?.name.toLowerCase().includes(needle))),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [families, q, care, type, county, conn, kids, age, dates, labels, adultsBy, churchById, kidCount, bandsBy, contactBy, launchedBy]);
+  }, [families, q, care, type, typeMode, county, conn, kids, age, ageMode, dates, labels, adultsBy, churchById, kidCount, bandsBy, contactBy, launchedBy]);
 
   const rows = useMemo(() => {
     const churchOf = (id: string | null, typed: string) => (id && churchById[id] ? churchById[id].name : typed);
@@ -161,28 +173,9 @@ export default function LiveFamiliesPage() {
             <label htmlFor="lf-q" className="label">Search</label>
             <input id="lf-q" className="field" placeholder="Family, parent, city or church" value={q} onChange={(e) => set(() => setQ(e.target.value))} />
           </div>
-          <div>
-            <label htmlFor="lf-care" className="label">Care</label>
-            <select id="lf-care" className="field" value={care} onChange={(e) => set(() => setCare(e.target.value))}>
-              <option>All</option>
-              {careOptions.map((c) => <option key={c}>{c}</option>)}
-              <option>Closed families</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="lf-type" className="label">Home type</label>
-            <select id="lf-type" className="field" value={type} onChange={(e) => set(() => setType(e.target.value))}>
-              <option>All</option>
-              {HOME_TYPES.map((t) => <option key={t}>{t}</option>)}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="lf-county" className="label">County</label>
-            <select id="lf-county" className="field" value={county} onChange={(e) => set(() => setCounty(e.target.value))}>
-              <option>All</option>
-              {counties.map((c) => <option key={c}>{c}</option>)}
-            </select>
-          </div>
+          <MultiFilter id="lf-care" label="Care" options={[...careOptions.map((c) => ({ value: c, label: c })), { value: 'Closed families', label: 'Closed families' }]} value={care} onChange={(v) => set(() => setCare(v))} />
+          <MultiFilter id="lf-type" label="Home type" options={HOME_TYPES.map((t) => ({ value: t, label: t }))} value={type} onChange={(v) => set(() => setType(v))} mode={typeMode} onMode={(m) => set(() => setTypeMode(m))} />
+          <MultiFilter id="lf-county" label="County" options={counties.map((c) => ({ value: c, label: c }))} value={county} onChange={(v) => set(() => setCounty(v))} />
           <div>
             <label htmlFor="lf-conn" className="label">Serving church</label>
             <select id="lf-conn" className="field" value={conn} onChange={(e) => set(() => setConn(e.target.value))}>
@@ -195,13 +188,7 @@ export default function LiveFamiliesPage() {
               <option>Any</option><option>None</option><option>1</option><option>2</option><option>3</option><option>4 or more</option>
             </select>
           </div>
-          <div>
-            <label htmlFor="lf-age" className="label">Child age</label>
-            <select id="lf-age" className="field" value={age} onChange={(e) => set(() => setAge(e.target.value))} title="Families with at least one child in this age band. Ages loaded from the spreadsheet are as it listed them.">
-              <option>Any</option>
-              {AGE_BANDS.map((b) => <option key={b}>{b}</option>)}
-            </select>
-          </div>
+          <MultiFilter id="lf-age" label="Child age" options={AGE_BANDS.map((b) => ({ value: b, label: b }))} value={age} onChange={(v) => set(() => setAge(v))} mode={ageMode} onMode={(m) => set(() => setAgeMode(m))} allLabel="Any" />
           <div className="flex items-end">
             <DateFilter
               fields={[{ key: 'connected', label: 'Last connected' }, { key: 'attempt', label: 'Last attempt to reach them' }, { key: 'next', label: 'Next contact', kind: 'ahead' }, { key: 'launched', label: 'Care Community launched' }, { key: 'added', label: 'Added to the hub' }]}

@@ -39,6 +39,7 @@ export interface Staff {
   id: string;
   name: string;
   team: string;
+  email: string;
 }
 
 export interface Church {
@@ -51,6 +52,9 @@ export interface Church {
   state: string;
   zip: string;
   county: string;
+  /** Where the address is on the map, once it has been looked up. */
+  lat: number | null;
+  lng: number | null;
   website: string;
   coachId: string | null;
   coachPriority: 'Normal' | 'Low';
@@ -61,6 +65,8 @@ export interface Church {
   nextContactOn: string;
   notes: string;
   createdAt: string;
+  /** The church's own link for volunteers to start MyFAM training. */
+  myfamUrl: string;
 }
 
 export interface Person {
@@ -74,11 +80,39 @@ export interface Person {
   state: string;
   zip: string;
   county: string;
+  /** Where the address is on the map, once it has been looked up. */
+  lat: number | null;
+  lng: number | null;
   notes: string;
   homeChurchId: string | null;
   /** Their church as typed, while it is not matched to a church in the list. */
   homeChurchText: string;
+  /** The staff member who looks after them (for an advocate, their FAM coach). */
+  ownerId: string | null;
+  /** Events they have been to, as named in the spreadsheet. */
+  events: string[];
   createdAt: string;
+}
+
+export const ONBOARDING_STEPS = ['Pre-Clinic', 'Post-Clinic', 'Active', 'On Hold', 'Inactive'] as const;
+export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
+
+/** An advocate's path through clinic and training. One per advocate with a matched church. */
+export interface Onboarding {
+  personId: string;
+  churchId: string;
+  step: OnboardingStep;
+  preClinicCallOn: string;
+  clinicCompletedOn: string;
+  clinicNote: string;
+  postClinicCallOn: string;
+  famBasicsCompletedOn: string;
+  myfamTrainingOn: string;
+  promoted: boolean;
+  nextContactOn: string;
+  details: string;
+  mlsCall: boolean;
+  mlsPrayer: boolean;
 }
 
 export interface PersonRole {
@@ -103,6 +137,9 @@ export interface Family {
   state: string;
   zip: string;
   county: string;
+  /** Where the address is on the map, once it has been looked up. */
+  lat: number | null;
+  lng: number | null;
   /** The church the family attends. */
   homeChurchId: string | null;
   /** The church as the family named it, when it is not in the church list. */
@@ -178,6 +215,11 @@ export interface NextStep {
   action: string;
   route: Route;
   ownerId: string | null;
+  /** For church coach steps: who follows up when the church has no FAM, or no church was given. */
+  fallbackOwnerId: string | null;
+  /** Only followed up when the guest ticked nothing else. */
+  onlyAlone: boolean;
+  /** Priority: the lowest is the guest's most important step. */
   sort: number;
   active: boolean;
 }
@@ -200,6 +242,7 @@ export interface Response {
   describes: string[];
   comments: string;
   likelyToInvite: number | null;
+  social: string;
   source: string;
 }
 
@@ -218,6 +261,8 @@ export interface FollowUp {
   responseId: string | null;
   nextStepKey: string | null;
   outcome: string;
+  /** The day it comes back to its owner, or ''. */
+  remindOn: string;
 }
 
 export interface Visit {
@@ -271,9 +316,12 @@ export interface LiveData {
   userNames: Record<string, string>;
   /** Data check items someone has looked at and left as they are, as "kind:key". */
   dismissed: string[];
+  /** Settings the follow-up emails read, such as foster class dates and links. */
+  settings: Record<string, string>;
+  onboarding: Onboarding[];
 }
 
-export const EMPTY: LiveData = { staff: [], churches: [], people: [], roles: [], families: [], members: [], children: [], careCommunities: [], interactions: [], nextSteps: [], responses: [], followUps: [], visits: [], feedback: [], userNames: {}, dismissed: [] };
+export const EMPTY: LiveData = { staff: [], churches: [], people: [], roles: [], families: [], members: [], children: [], careCommunities: [], interactions: [], nextSteps: [], responses: [], followUps: [], visits: [], feedback: [], userNames: {}, dismissed: [], settings: {}, onboarding: [] };
 
 /** Age and age band worked out from the year of birth, so they never go stale. */
 export function ageBand(birthYear: number | null, year = new Date().getFullYear()): { age: number | null; band: string } {
