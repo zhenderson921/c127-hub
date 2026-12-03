@@ -29,9 +29,11 @@ interface NameItem {
   home: number;
   serving: number;
   advocates: number;
+  people: number;
   guests: number;
   confidence: Confidence;
   candidates: Church[];
+  twoFit?: boolean;
   /** The records that use the name, so the person checking can open one and see what it is. */
   records: NameRecord[];
 }
@@ -51,10 +53,10 @@ export default function DataCheckPage() {
   const names = useMemo<NameItem[]>(() => {
     const waiting = new Set(roles.filter((r) => !r.churchId && (r.role === 'Advocate' || r.role === 'Point Person')).map((r) => r.personId));
     const m = new Map<string, NameItem>();
-    const add = (typed: string, field: 'home' | 'serving' | 'advocates' | 'guests', rec: Omit<NameRecord, 'key'>) => {
+    const add = (typed: string, field: 'home' | 'serving' | 'advocates' | 'people' | 'guests', rec: Omit<NameRecord, 'key'>) => {
       const key = typed.trim().toLowerCase();
       if (!key || gone.has(`church_name:${key}`)) return;
-      const item = m.get(key) ?? { key, name: typed.trim(), home: 0, serving: 0, advocates: 0, guests: 0, confidence: 'none' as Confidence, candidates: [], records: [] };
+      const item = m.get(key) ?? { key, name: typed.trim(), home: 0, serving: 0, advocates: 0, people: 0, guests: 0, confidence: 'none' as Confidence, candidates: [], records: [] };
       item[field] += 1;
       item.records.push({ ...rec, key: `${field}:${item.records.length}` });
       m.set(key, item);
@@ -63,7 +65,13 @@ export default function DataCheckPage() {
       if (!f.homeChurchId && f.homeChurchText) add(f.homeChurchText, 'home', { as: 'Home church of', label: f.name, href: `/live/families/${f.id}` });
       if (!f.servingChurchId && f.servingChurchText) add(f.servingChurchText, 'serving', { as: 'Serving church of', label: f.name, href: `/live/families/${f.id}` });
     }
-    for (const p of people) if (!p.homeChurchId && p.homeChurchText && waiting.has(p.id)) add(p.homeChurchText, 'advocates', { as: 'Church of advocate', label: personName(p), href: `/live/people/${p.id}` });
+    // Guests are listed through their answers below, so they are not counted twice.
+    const answered = new Set(responses.filter((r) => !r.churchId && r.homeChurchText && r.personId).map((r) => `${r.personId}|${r.homeChurchText.trim().toLowerCase()}`));
+    for (const p of people) {
+      if (p.homeChurchId || !p.homeChurchText) continue;
+      if (waiting.has(p.id)) add(p.homeChurchText, 'advocates', { as: 'Church of advocate', label: personName(p), href: `/live/people/${p.id}` });
+      else if (!answered.has(`${p.id}|${p.homeChurchText.trim().toLowerCase()}`)) add(p.homeChurchText, 'people', { as: 'Church of', label: personName(p), href: `/live/people/${p.id}` });
+    }
     for (const r of responses)
       if (!r.churchId && r.homeChurchText)
         add(r.homeChurchText, 'guests', { as: 'Church of Experience guest', label: `${r.firstName} ${r.lastName}`.trim() || 'A guest', href: r.personId ? `/live/people/${r.personId}` : null });
@@ -71,7 +79,7 @@ export default function DataCheckPage() {
     return [...m.values()]
       .map((item) => ({ ...item, ...matchName(item.name, churches) }))
       // Names that hold something up (a serving church, an advocate) come first, then the easy ones.
-      .sort((a, b) => Number(b.serving + b.advocates > 0) - Number(a.serving + a.advocates > 0) || order[a.confidence] - order[b.confidence] || b.home + b.serving + b.advocates + b.guests - (a.home + a.serving + a.advocates + a.guests));
+      .sort((a, b) => Number(b.serving + b.advocates > 0) - Number(a.serving + a.advocates > 0) || order[a.confidence] - order[b.confidence] || b.home + b.serving + b.advocates + b.people + b.guests - (a.home + a.serving + a.advocates + a.people + a.guests));
   }, [families, people, roles, responses, churches, gone]);
 
   // People with the same first and last name.
@@ -242,7 +250,7 @@ function NameRow({ item, churches }: { item: NameItem; churches: Church[] }) {
     setBusy(false);
   };
   const others = churches.filter((c) => !item.candidates.some((x) => x.id === c.id));
-  const uses = [item.serving && `serving church for ${plural(item.serving, 'family', 'families')}`, item.advocates && `church of ${plural(item.advocates, 'advocate')}`, item.home && `home church for ${plural(item.home, 'family', 'families')}`, item.guests && `church of ${plural(item.guests, 'Experience guest')}`].filter(Boolean).join(' · ');
+  const uses = [item.serving && `serving church for ${plural(item.serving, 'family', 'families')}`, item.advocates && `church of ${plural(item.advocates, 'advocate')}`, item.home && `home church for ${plural(item.home, 'family', 'families')}`, item.people && `church of ${plural(item.people, 'person', 'people')}`, item.guests && `church of ${plural(item.guests, 'Experience guest')}`].filter(Boolean).join(' · ');
   const c = CONFIDENCE[item.confidence];
 
   return (
@@ -253,6 +261,7 @@ function NameRow({ item, churches }: { item: NameItem; churches: Church[] }) {
           <Badge tone={c.tone}>{c.label}</Badge>
         </div>
         <div className="mt-0.5 text-xs text-ink-soft">Typed as the {uses}</div>
+        {item.twoFit && <div className="mt-0.5 text-xs font-semibold text-ink">More than one church goes by these words. Check which one is meant.</div>}
         <button className="mt-1 text-xs font-semibold text-brand-dark underline" aria-expanded={showing} onClick={() => setShowing(!showing)}>
           {showing ? 'Hide the records' : item.records.length === 1 ? 'Show the record that uses this name' : `Show the ${num(item.records.length)} records that use this name`}
         </button>
