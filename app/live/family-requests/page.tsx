@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FamilyLink, PersonLink } from '@/components/live/links';
 import { Badge, PageHeader, Panel } from '@/components/ui';
 import { useLive } from '@/lib/live/store';
-import type { CareStatus, HomeType } from '@/lib/live/types';
+import type { CareStatus, ChildRelationship, HomeType } from '@/lib/live/types';
 import { supabaseBrowser } from '@/lib/supabase';
 
 // Answers to the public "Get Connected" form (/connect). Nothing reaches the family list
@@ -31,9 +31,13 @@ interface Request {
   family_kinds: string[];
   church_id: string | null;
   church_text: string | null;
-  children_count: string;
-  children_text: string;
-  heard_from: string;
+  role: string | null;
+  county: string | null;
+  people_count: number | null;
+  household: Record<string, string>[];
+  children_count: string | null;
+  children_text: string | null;
+  heard_from: string | null;
   support: string[];
   profession: string | null;
   spouse_profession: string | null;
@@ -49,9 +53,12 @@ interface Request {
 const KIND_TO_TYPE: Record<string, HomeType> = {
   'Foster Family': 'Foster',
   'Relative/Kinship caregiver': 'Kinship',
+  'Kinship/Relative Caregiver': 'Kinship',
   'Adoptive Family': 'Adoptive',
   'Non-Relative Caregiver': 'Non-relative',
 };
+const personLine = (h: Record<string, string>) => [h.name, h.birth_year && `born ${h.birth_year}`, h.gender, h.relationship].filter(Boolean).join(', ');
+const REL_TO_CHILD: Record<string, ChildRelationship> = { Bio: 'Biological', Foster: 'Foster', Adoptive: 'Adopted', Kinship: 'Kinship', Guardian: 'Guardianship' };
 const STATUSES = ['New', 'Added', 'Linked', 'Not needed'] as const;
 const fmt = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
@@ -60,7 +67,9 @@ function notesFor(r: Request): string {
   return [
     `From the Get Connected form, ${fmt(r.created_at)}.`,
     line('Family', r.family_kinds.join(', ')),
-    line('Children at home', r.children_count),
+    line('Role', r.role),
+    line('People at home', r.people_count == null ? r.children_count : String(r.people_count)),
+    ...r.household.map((h, i) => line(`Person ${i + 1}`, personLine(h))),
     line('Children', r.children_text),
     line('Support wanted', r.support.join('; ')),
     line('Heard about C127', r.heard_from),
@@ -75,7 +84,7 @@ function notesFor(r: Request): string {
 }
 
 export default function FamilyRequestsPage() {
-  const { families, people, churches, addFamily } = useLive();
+  const { families, people, churches, addFamily, addChild } = useLive();
   const [rows, setRows] = useState<Request[] | null>(null);
   const [error, setError] = useState('');
   const [show, setShow] = useState<(typeof STATUSES)[number] | 'All'>('New');
@@ -119,6 +128,7 @@ export default function FamilyRequestsPage() {
       street: r.street,
       unit: r.unit ?? '',
       city: r.city,
+      county: r.county ?? '',
       state: r.state,
       zip: r.zip,
       homeChurchId: r.church_id,
@@ -126,7 +136,16 @@ export default function FamilyRequestsPage() {
       prayerRequest: r.prayer ?? '',
       notes: notesFor(r),
     });
-    if (id) await mark(r, { status: 'Added', family_id: id });
+    if (!id) return;
+    // Home members born in the last 18 years (or with no year) come in as the family's children;
+    // anyone older stays in the notes.
+    const thisYear = new Date().getFullYear();
+    for (const h of r.household) {
+      const year = /^\d{4}$/.test(h.birth_year ?? '') ? Number(h.birth_year) : null;
+      if (year !== null && thisYear - year >= 18) continue;
+      await addChild({ familyId: id, firstName: (h.name ?? '').trim(), birthYear: year, relationship: REL_TO_CHILD[h.relationship ?? ''] ?? 'Unknown' });
+    }
+    await mark(r, { status: 'Added', family_id: id });
   }
 
   const list = (rows ?? []).filter((r) => show === 'All' || r.status === show);
@@ -193,9 +212,11 @@ function RequestDetail({ r, known, churchName, families, onAdd, onLink, onSkip }
         {row('Phone', r.phone)}
         {row('Spouse', [r.spouse_first_name, r.spouse_last_name].filter(Boolean).join(' '))}
         {row('Spouse contact', [r.spouse_email, r.spouse_phone].filter(Boolean).join(' · '))}
-        {row('Address', [r.street, r.unit, `${r.city}, ${r.state} ${r.zip}`].filter(Boolean).join(', '))}
+        {row('Address', [r.street, r.unit, `${r.city}, ${r.state} ${r.zip}`, r.county ? `${r.county} County` : ''].filter(Boolean).join(', '))}
         {row('Church', churchName || r.church_text)}
-        {row('Children at home', r.children_count)}
+        {row('Role', r.role)}
+        {row('People at home', r.people_count == null ? r.children_count : String(r.people_count))}
+        {row('Each person', r.household.length ? <ul className="list-disc pl-4">{r.household.map((h, i) => <li key={i}>{personLine(h)}</li>)}</ul> : null)}
         {row('Children', r.children_text)}
         {row('Support wanted', r.support.length ? <ul className="list-disc pl-4">{r.support.map((s) => <li key={s}>{s}</li>)}</ul> : null)}
         {row('Heard about C127', r.heard_from)}
@@ -236,7 +257,7 @@ function RequestDetail({ r, known, churchName, families, onAdd, onLink, onSkip }
           </ul>
         </div>
       )}
-      <p className="mt-3 text-xs text-ink-soft">Adding makes the family with its adults, address, church, home types and care status, and puts the rest of the answers in the family&rsquo;s notes and prayer request.</p>
+      <p className="mt-3 text-xs text-ink-soft">Adding makes the family with its adults, children under 18, address, church, home types and care status, and puts the rest of the answers in the family&rsquo;s notes and prayer request.</p>
     </div>
   );
 }
