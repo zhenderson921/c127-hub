@@ -24,6 +24,8 @@ export async function middleware(req: NextRequest) {
   if (pathname.startsWith('/api/login') || pathname.startsWith('/api/logout')) return NextResponse.next();
   // The public "My Next Steps" form: guests are never signed in.
   if (pathname === '/next-steps' || pathname.startsWith('/next-steps/')) return NextResponse.next();
+  // The public family "Get Connected" form, the same way.
+  if (pathname === '/connect' || pathname.startsWith('/connect/')) return NextResponse.next();
   const liveTool = pathname === '/live' || pathname.startsWith('/live/');
   const onLogin = pathname.startsWith('/login');
 

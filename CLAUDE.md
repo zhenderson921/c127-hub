@@ -291,7 +291,9 @@ and notes is the artifact https://claude.ai/artifact/SJRfBcUuTxLEfq9WtrnzJQ
   when nothing else was ticked. `reroute_follow_ups()` (admins, Settings
   tab) remakes untouched follow-ups under the current rules.
 - **Workflow** tab (2026-12-03, promised to Betsey): who gets each follow-up (the routing rows), reroute, "Hand over follow-ups" (moves open follow-ups from one person or queue to another, optionally one kind only) and open counts by owner. A single follow-up's owner is changed on the guest card.
-- **Settings** (`hub_settings`): foster info session dates, links, the
+- **Settings** (`hub_settings`): foster info session dates and Foster Parent
+  Training dates (`foster_training_dates`; without a sign-up link the email asks
+  guests to reply with the date they want, as C127's flyer does), links, the
   catch-up cutoff date and count. `churches.myfam_url` holds each church's
   MyFAM training link. Names of owners are set in the app, not the repo.
 - Reminders (`tasks.remind_on`), a catch-up/recent split, AND/OR/only
@@ -487,6 +489,22 @@ Not tested in a browser on real data: everything in this section except the
 form, which was checked at phone width with the database calls stubbed.
 Still to do from the roadmap: the prayer request date (needs the family
 spreadsheet's column name), the family connect form (Betsey to send it).
+
+## Family Get Connected form
+
+Added 2026-12-03 from c127.org/connect, which Betsey sent (migration
+`20261203060000_family_connect_form.sql`). The public page is `/connect`
+(`app/connect`, let through by `middleware.ts`), with the same questions and
+wording as the Squarespace form. `submit_family_connect(jsonb)` checks and
+saves each answer to `family_requests`; the same email on the same day is one
+answer and a hidden "website" field catches bots. Answers never create a family
+on their own, so the family list stays the source of truth: the Family requests
+page (`/live/family-requests`) lists them, and staff "Add as a new family"
+(adults, address, church, home types, care status "Care Requested" when a Care
+Community was ticked, the rest in notes and prayer request), tie it to a family
+already there, or mark it Not needed. It warns when the email is already a
+person in the hub. To use it, point c127.org/connect's button or link at the
+hub's `/connect`.
 
 ## Promise Serves archive
 

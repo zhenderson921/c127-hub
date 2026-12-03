@@ -10,6 +10,7 @@ export type Para = Bit[];
 
 export interface EmailSettings {
   fosterDates: string;
+  fosterTrainingDates: string;
   fosterInfoUrl: string;
   fosterAdoptUrl: string;
   giveUrl: string;
@@ -22,6 +23,7 @@ export interface EmailSettings {
 
 export const SETTING_KEYS: Record<keyof EmailSettings, string> = {
   fosterDates: 'foster_dates',
+  fosterTrainingDates: 'foster_training_dates',
   fosterInfoUrl: 'foster_info_url',
   fosterAdoptUrl: 'foster_adopt_url',
   giveUrl: 'give_url',
@@ -126,10 +128,15 @@ export function buildEmail(g: GuestEmailInput): Email {
   const blocks: Para[] = [];
   for (const part of parts) {
     if (part === 'foster') {
-      blocks.push(['We’re so excited to walk alongside you as you explore fostering or adopting. The easiest first step is one of the weekly live Zoom info sessions offered by our friends at Family Partnerships of Central Florida. They’re a no-pressure way to ask questions and learn more. They do ask that you ', link('register in advance', s.fosterInfoUrl), '.']);
+      blocks.push([
+        'We’re so excited to walk alongside you as you explore fostering or adopting. The easiest first step is one of the live Zoom Q&A foster care info sessions offered by our friends at Family Partnerships of Central Florida. They’re a no-pressure way to ask questions and learn more, with no commitment. ',
+        ...(s.fosterInfoUrl
+          ? ['They do ask that you ', link('register in advance', s.fosterInfoUrl), '.']
+          : ['Just reply to this email and let us know which date you’d like to attend, and we’ll make sure you get the details.']),
+      ]);
       if (s.fosterDates) blocks.push([`Upcoming info sessions:\n${s.fosterDates}`]);
       else missing.push('Foster info session dates');
-      if (!s.fosterInfoUrl) missing.push('Foster info session sign-up link');
+      if (s.fosterTrainingDates) blocks.push([`When you’re ready for the next step, Foster Parent Training (also called pre-training) is coming up:\n${s.fosterTrainingDates}`]);
       blocks.push(['You can also watch a few helpful videos ', link('on our website', s.fosterAdoptUrl), '.']);
     }
     if (part === 'lead') {
