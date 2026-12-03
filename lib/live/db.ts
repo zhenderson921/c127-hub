@@ -7,12 +7,12 @@ export const toStaff = (r: any): Staff => ({ id: r.id, name: r.name, team: r.tea
 
 export const toChurch = (r: any): Church => ({
   id: r.id, name: r.name, campus: r.campus ?? '', status: r.status, street: r.street ?? '', city: r.town ?? '', state: r.state ?? '', zip: r.zip ?? '',
-  county: r.county ?? '', website: r.website ?? '', coachId: r.coach_id, coachPriority: r.coach_priority ?? 'Normal', famActivities: r.fam_activities ?? [],
+  county: r.county ?? '', lat: r.lat ?? null, lng: r.lng ?? null, website: r.website ?? '', coachId: r.coach_id, coachPriority: r.coach_priority ?? 'Normal', famActivities: r.fam_activities ?? [],
   famStartedOn: r.launched_on ?? '', agreementSignedOn: r.agreement_signed_on ?? '', nextStep: r.next_step ?? '', nextContactOn: r.next_contact_on ?? '', notes: r.notes ?? '', createdAt: r.created_at,
   myfamUrl: r.myfam_url ?? '',
 });
 
-export const toPerson = (r: any): Person => ({ id: r.id, firstName: r.first_name, lastName: r.last_name ?? '', email: r.email ?? '', phone: r.phone ?? '', street: r.street ?? '', city: r.city ?? '', state: r.state ?? '', zip: r.zip ?? '', county: r.county ?? '', notes: r.notes ?? '',
+export const toPerson = (r: any): Person => ({ id: r.id, firstName: r.first_name, lastName: r.last_name ?? '', email: r.email ?? '', phone: r.phone ?? '', street: r.street ?? '', city: r.city ?? '', state: r.state ?? '', zip: r.zip ?? '', county: r.county ?? '', lat: r.lat ?? null, lng: r.lng ?? null, notes: r.notes ?? '',
   homeChurchId: r.home_church_id, homeChurchText: r.home_church_text ?? '', ownerId: r.owner_id ?? null, events: r.events ?? [], createdAt: r.created_at,
 });
 
@@ -41,7 +41,7 @@ export const toRole = (r: any): PersonRole => ({ id: r.id, personId: r.person_id
 
 export const toFamily = (r: any): Family => ({
   id: r.id, name: r.name, homeTypes: r.home_types ?? [], familyStatus: r.family_status, careStatus: r.care_status, maritalStatus: r.marital_status ?? '',
-  street: r.street ?? '', unit: r.unit ?? '', city: r.town ?? '', state: r.state ?? '', zip: r.zip ?? '', county: r.county ?? '',
+  street: r.street ?? '', unit: r.unit ?? '', city: r.town ?? '', state: r.state ?? '', zip: r.zip ?? '', county: r.county ?? '', lat: r.lat ?? null, lng: r.lng ?? null,
   homeChurchId: r.home_church_id, homeChurchText: r.home_church_text ?? '', servingChurchId: r.church_id, servingChurchText: r.serving_church_text ?? '', prayerRequest: r.prayer_request ?? '',
   nextContactOn: r.next_contact_on ?? '', notes: r.notes ?? '', createdAt: r.created_at,
 });
@@ -92,6 +92,10 @@ export function familyColumns(p: Partial<Family>): Record<string, unknown> {
   if (p.state !== undefined) c.state = orNull(p.state);
   if (p.zip !== undefined) c.zip = orNull(p.zip);
   if (p.county !== undefined) c.county = orNull(p.county);
+  if (p.lat !== undefined) c.lat = p.lat;
+  if (p.lng !== undefined) c.lng = p.lng;
+  // A new address is looked up again for the map.
+  if (p.lat === undefined && (p.street !== undefined || p.city !== undefined || p.zip !== undefined)) c.lat = c.lng = null;
   if (p.homeChurchId !== undefined) c.home_church_id = p.homeChurchId;
   if (p.homeChurchText !== undefined) c.home_church_text = orNull(p.homeChurchText);
   if (p.servingChurchId !== undefined) c.church_id = p.servingChurchId;
@@ -113,6 +117,10 @@ export function personColumns(p: Partial<Person>): Record<string, unknown> {
   if (p.state !== undefined) c.state = orNull(p.state);
   if (p.zip !== undefined) c.zip = orNull(p.zip);
   if (p.county !== undefined) c.county = orNull(p.county);
+  if (p.lat !== undefined) c.lat = p.lat;
+  if (p.lng !== undefined) c.lng = p.lng;
+  // A new address is looked up again for the map.
+  if (p.lat === undefined && (p.street !== undefined || p.city !== undefined || p.zip !== undefined)) c.lat = c.lng = null;
   if (p.notes !== undefined) c.notes = orNull(p.notes);
   if (p.homeChurchId !== undefined) c.home_church_id = p.homeChurchId;
   if (p.ownerId !== undefined) c.owner_id = p.ownerId;
@@ -130,6 +138,10 @@ export function churchColumns(p: Partial<Church>): Record<string, unknown> {
   if (p.state !== undefined) c.state = orNull(p.state);
   if (p.zip !== undefined) c.zip = orNull(p.zip);
   if (p.county !== undefined) c.county = orNull(p.county);
+  if (p.lat !== undefined) c.lat = p.lat;
+  if (p.lng !== undefined) c.lng = p.lng;
+  // A new address is looked up again for the map.
+  if (p.lat === undefined && (p.street !== undefined || p.city !== undefined || p.zip !== undefined)) c.lat = c.lng = null;
   if (p.website !== undefined) c.website = orNull(p.website);
   if (p.coachId !== undefined) c.coach_id = p.coachId;
   if (p.coachPriority !== undefined) c.coach_priority = p.coachPriority;

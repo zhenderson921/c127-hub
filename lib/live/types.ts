@@ -52,6 +52,9 @@ export interface Church {
   state: string;
   zip: string;
   county: string;
+  /** Where the address is on the map, once it has been looked up. */
+  lat: number | null;
+  lng: number | null;
   website: string;
   coachId: string | null;
   coachPriority: 'Normal' | 'Low';
@@ -77,6 +80,9 @@ export interface Person {
   state: string;
   zip: string;
   county: string;
+  /** Where the address is on the map, once it has been looked up. */
+  lat: number | null;
+  lng: number | null;
   notes: string;
   homeChurchId: string | null;
   /** Their church as typed, while it is not matched to a church in the list. */
@@ -131,6 +137,9 @@ export interface Family {
   state: string;
   zip: string;
   county: string;
+  /** Where the address is on the map, once it has been looked up. */
+  lat: number | null;
+  lng: number | null;
   /** The church the family attends. */
   homeChurchId: string | null;
   /** The church as the family named it, when it is not in the church list. */
