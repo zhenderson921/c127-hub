@@ -129,6 +129,12 @@ function FollowUps({ guests }: { guests: Guest[] }) {
     const next = ordered.slice(i + 1).find((r) => r.mine.some((t) => isOpen(t.f.stage)));
     setOpenKey(next ? next.g.key : null);
   };
+  // The one-time catch-up: step through older guests nobody has started, one email after another.
+  const catchUpQueue = sortRows(base.filter(({ g, mine }) => g.catchUp && guestStage(mine) === 'To do'), (r) => r.g.answered, -1);
+  const startCatchUp = () => {
+    reset(() => { setAge('catch-up'); setTracks([]); });
+    setOpenKey(catchUpQueue[0]?.g.key ?? null);
+  };
   const owners = (mine: Task[]) => [...new Set(mine.map((t) => t.ownerLabel))].join(', ');
 
   const whoseOptions = [
@@ -162,6 +168,11 @@ function FollowUps({ guests }: { guests: Guest[] }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 border-b border-line px-4 py-2 text-xs" aria-label="What guests ticked">
+          {catchUpQueue.length > 0 && (
+            <button className="order-last ml-auto rounded-full bg-brand px-3 py-1 font-semibold text-white hover:bg-brand-dark" onClick={startCatchUp} title="Opens the first older guest nobody has started. Log each one to open the next.">
+              Work through the catch-up emails <span className="num">({catchUpQueue.length})</span>
+            </button>
+          )}
           <span className="text-ink-soft">Ticked:</span>
           {counts.map((c) => (
             <span key={c.t} className="inline-flex overflow-hidden rounded-full border border-line">
