@@ -3,6 +3,7 @@
 import { useParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { NearFamily } from '@/components/live/NearFamily';
+import { PsFamilyPanel } from '@/components/live/PromiseServes';
 import { ContactLog, lastContact } from '@/components/live/ContactLog';
 import { ChurchSelect, HomeTypePicker } from '@/components/live/fields';
 import { ChurchLink, NotFound, PersonLink } from '@/components/live/links';
@@ -204,6 +205,7 @@ function FamilyRecord({ family }: { family: Family }) {
           <Panel>
             <div className="px-4 pb-4 [&>div]:mt-4"><ContactLog about={{ familyId: family.id }} entries={log} /></div>
           </Panel>
+          <PsFamilyPanel familyId={family.id} />
         </div>
       </div>
     </>

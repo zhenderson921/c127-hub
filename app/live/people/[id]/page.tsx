@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { ContactLog } from '@/components/live/ContactLog';
+import { PsPersonPanel } from '@/components/live/PromiseServes';
 import { ChurchSelect } from '@/components/live/fields';
 import { ChurchLink, FamilyLink, NotFound, PersonLink } from '@/components/live/links';
 import { Badge, Panel } from '@/components/ui';
@@ -147,6 +148,7 @@ function PersonRecord({ p }: { p: Person }) {
           <Panel>
             <div className="px-4 pb-4 [&>div]:mt-4"><ContactLog about={{ personId: p.id }} entries={log} /></div>
           </Panel>
+          <div className="mt-4"><PsPersonPanel personId={p.id} /></div>
         </div>
       </div>
     </>

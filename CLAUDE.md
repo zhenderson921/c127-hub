@@ -485,8 +485,33 @@ data, the 39 MyFAM links loaded, and `reroute_follow_ups()` run once.
 Not tested in a browser on real data: everything in this section except the
 form, which was checked at phone width with the database calls stubbed.
 Still to do from the roadmap: the prayer request date (needs the family
-spreadsheet's column name), Promise Serves volunteers as history (needs
-`people.csv`'s columns), the family connect form (Betsey to send it).
+spreadsheet's column name), the family connect form (Betsey to send it).
+
+## Promise Serves archive
+
+Added 2026-12-03 from C127's Promise Serves export, the CSV files made for HubSpot.
+Zane asked for it to be easy to include or exclude, so it is kept apart from the hub's
+records (migration `20261203030000_promise_serves_archive.sql`):
+
+- `ps_*` tables: churches, families (status and timeline), people, links (what a person
+  was to a church or family), teams (Care Communities) and their members, events
+  (mostly meals) with their people and teams, messages and message links. Staff and
+  coaches can read them; nobody writes to them from the app. They are not in
+  `change_log`.
+- Each archive record carries the hub record it matches: `ps_people.person_id` (same
+  email), `ps_churches.church_id` (same name or alias), `ps_families.family_id`
+  (through its matched adults). `link_promise_serves()` fills blanks and can be run
+  again after the hub changes.
+- Loaded by `node scripts/promise-serves.mjs [--dir folder] --load`, which needs a hub
+  sign-in. Children's records are left out. Running it again adds only what is missing.
+  `select remove_promise_serves();` (admins) empties the archive.
+- In the Live tool: "From Promise Serves" panels on person, family and church pages
+  (`components/live/PromiseServes.tsx`) and the Promise Serves page
+  (`/live/promise-serves`) listing everyone, in the hub or not, and the Care
+  Communities. Each person can hide all of it with one switch, kept in their browser
+  (`usePsShown` in `lib/live/ps.ts`).
+- The export's family notes and logs carry no family, so they are loaded but show
+  nowhere yet.
 
 ## Known limits
 

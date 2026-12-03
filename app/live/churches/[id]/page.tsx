@@ -3,6 +3,7 @@
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { ContactLog, lastContact } from '@/components/live/ContactLog';
+import { PsChurchPanel } from '@/components/live/PromiseServes';
 import { FamilyLink, NotFound, PersonLink } from '@/components/live/links';
 import { Badge, Panel, Row } from '@/components/ui';
 import { useLive } from '@/lib/live/store';
@@ -202,6 +203,7 @@ function ChurchRecord({ church }: { church: Church }) {
           <Panel>
             <div className="px-4 pb-4 [&>div]:mt-4"><ContactLog about={{ churchId: church.id }} entries={log} /></div>
           </Panel>
+          <PsChurchPanel churchId={church.id} />
         </div>
       </div>
     </>

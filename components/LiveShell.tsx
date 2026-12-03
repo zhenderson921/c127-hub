@@ -22,7 +22,7 @@ const NAV: NavGroup[] = [
     ],
   },
   { group: 'Ministry', items: [{ href: '/live/experience', label: 'Experience follow-up' }] },
-  { group: 'Data', items: [{ href: '/live/review', label: 'Data check' }] },
+  { group: 'Data', items: [{ href: '/live/review', label: 'Data check' }, { href: '/live/promise-serves', label: 'Promise Serves' }] },
 ];
 
 /** The Live tool: C127's real records, built piece by piece. */
