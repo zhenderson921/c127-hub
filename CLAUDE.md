@@ -513,6 +513,13 @@ records (migration `20261203030000_promise_serves_archive.sql`):
   (`usePsShown` in `lib/live/ps.ts`).
 - The export's family notes and logs carry no family, so they are loaded but show
   nowhere yet.
+- Duplicates: Promise Serves often kept one person as several records. The archive
+  page shows records with the same name as one person when their emails don't
+  disagree (names shared by more than 5 records are placeholders and are left apart).
+  Same name with different emails shows "Same as another?", and staff answer Same
+  person or Different people; answers are in `ps_same` (`ps_mark_same()`, migration
+  `20261203050000`). Joining shares the hub link, and `ps_share_links()` does the
+  same for automatic groups.
 
 ## Known limits
 
