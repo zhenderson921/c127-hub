@@ -14,6 +14,7 @@ const NAV: NavGroup[] = [
   {
     group: 'People',
     items: [
+      { href: '/live/today', label: 'Today' },
       { href: '/live/people', label: 'People' },
       { href: '/live/families', label: 'Families' },
       { href: '/live/churches', label: 'Churches' },
