@@ -110,9 +110,7 @@ export function buildEmail(g: GuestEmailInput): Email {
     : [['Thank you so much for visiting the Center for Care & Calling and walking through the Vulnerable Child Experience. We are grateful you took the time to see foster care through the eyes of an 8-year-old, and we pray it helped bring new light to an often-invisible crisis happening right here in Central Florida.']];
   const why: Para = ['At Commission 127, we believe not all are called to foster, but all are called to care. Based on what you shared, we’re excited to help you take your next step.'];
   const prayLine = (): Bit[] => [
-    'We’ve added you to our monthly newsletter, which includes specific ways to pray',
-    ...(s.prayerPointsUrl ? [', and here are ', link('this month’s prayer points', s.prayerPointsUrl)] : []),
-    '. Our team would also be glad to reach out and pray with you directly. Just reply and let us know.',
+    'We’ve added you to our monthly newsletter, which includes specific ways to pray. Our team would also be glad to reach out and pray with you directly. Just reply and let us know.',
   ];
   const describes = g.describes.map((d) => d.toLowerCase());
   const isFosterFamily = extras.includes('already-family') || describes.some((d) => d.includes('foster/adoptive'));

@@ -46,7 +46,20 @@ export interface NameMatch {
   confidence: Confidence;
   /** The closest churches, best first. Empty when nothing is close. */
   candidates: Church[];
+  /** More than one church has exactly these words, so the name alone cannot say which. */
+  twoFit?: boolean;
 }
+
+/** The words of a name in a fixed order, shorthand spelled out, filler dropped. */
+const words = (v: string): string =>
+  norm(v)
+    .split(' ')
+    .map((w) => PLACE_SHORTHAND[w] ?? w)
+    .join(' ')
+    .split(' ')
+    .filter((w) => w && !['the', 'of', 'church'].includes(w))
+    .sort()
+    .join(' ');
 
 /**
  * The churches a typed name might mean.
@@ -58,6 +71,12 @@ export interface NameMatch {
 export function matchName(typed: string, churches: Church[]): NameMatch {
   const want = core(typed);
   if (!want) return { confidence: 'none', candidates: [] };
+  // The same words in another order ("Orlando Grace" and "Grace Church (Orlando)"):
+  // when that fits more than one church, a person has to say which.
+  const same = churches.filter((c) => [c.name, ...(c.campus ? [`${c.name} ${c.campus}`] : [])].some((n) => words(n) === words(typed)));
+  if (same.length > 1) {
+    return { confidence: 'possible', candidates: same.slice(0, 6), twoFit: true };
+  }
   const scored = churches
     .map((c) => {
       const names = [c.name, ...(c.campus ? [`${c.name} ${c.campus}`] : [])];

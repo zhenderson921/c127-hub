@@ -13,7 +13,6 @@ const FIELDS: { key: string; label: string; help: string; long?: boolean; type?:
   { key: 'foster_adopt_url', label: 'Fostering videos page', help: 'Linked as "on our website".' },
   { key: 'give_url', label: 'Giving link', help: 'Linked as "give here".' },
   { key: 'experience_url', label: 'Experience reservation link', help: 'Linked as "share the Vulnerable Child Experience".' },
-  { key: 'prayer_points_url', label: 'This month’s prayer points (optional)', help: 'Linked in the prayer P.S. Leave empty to leave it out.' },
   { key: 'talk_url', label: 'Scheduling link for a call (optional)', help: 'For "not sure" guests. Without it, the email asks them to reply with a good time.' },
   { key: 'myfam_c127_url', label: 'Commission 127 MyFAM link', help: 'For volunteers with no church, or whose church has no FAM.' },
   { key: 'catch_up_before', label: 'Catch-up: answers before', help: 'Older answers get the one-time catch-up email and a Catch-up tag.', type: 'date' },
