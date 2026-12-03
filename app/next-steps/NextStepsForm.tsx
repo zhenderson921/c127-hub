@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase';
 
 type Step = { key: string; label: string };
-type Church = { id: string; name: string; campus: string | null; town: string | null };
+export type Church = { id: string; name: string; campus: string | null; town: string | null };
 
 const DESCRIBES = [
   'Current FAM Volunteer with my church/Advocate',
@@ -15,15 +15,15 @@ const DESCRIBES = [
   'Other',
 ];
 
-const NOT_LISTED = 'not-listed';
-const NO_CHURCH = 'none';
+export const NOT_LISTED = 'not-listed';
+export const NO_CHURCH = 'none';
 
 function churchLabel(c: Church) {
   const where = c.campus || c.town;
   return where ? `${c.name} (${where})` : c.name;
 }
 
-function Question({ label, required, hint, children, htmlFor }: { label: string; required?: boolean; hint?: string; children: React.ReactNode; htmlFor?: string }) {
+export function Question({ label, required, hint, children, htmlFor }: { label: string; required?: boolean; hint?: string; children: React.ReactNode; htmlFor?: string }) {
   const Tag = htmlFor ? 'label' : 'div';
   return (
     <div>
@@ -36,7 +36,7 @@ function Question({ label, required, hint, children, htmlFor }: { label: string;
   );
 }
 
-function ChurchPicker({ churches, value, onChange, typed, onTyped }: { churches: Church[]; value: string; onChange: (v: string) => void; typed: string; onTyped: (v: string) => void }) {
+export function ChurchPicker({ churches, value, onChange, typed, onTyped }: { churches: Church[]; value: string; onChange: (v: string) => void; typed: string; onTyped: (v: string) => void }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const picked = churches.find((c) => c.id === value);
