@@ -108,7 +108,7 @@ function PersonRecord({ p }: { p: Person }) {
                 ))}
                 {myFollowUps.map((f) => (
                   <li key={f.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-                    <span>Follow-up: {f.title}</span>
+                    <Link className="underline decoration-line underline-offset-2 hover:text-brand-dark" href={`/live/experience?guest=${f.responseId ?? `task:${f.id}`}`}>Follow-up: {f.title}</Link>
                     <Badge tone={f.stage === 'To do' ? 'warn' : f.stage === 'Step taken' ? 'good' : 'gray'}>{f.stage}</Badge>
                   </li>
                 ))}

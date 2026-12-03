@@ -263,7 +263,40 @@ people fix things. Its tabs:
 
 ## Experience follow-up
 
-`/live/experience` has three tabs.
+Reworked 2026-12-03 after the 2026-12-02 call with Betsey (migration
+`20261203000000_follow_up_by_guest.sql`). The roadmap with Zane's decisions
+and notes is the artifact https://claude.ai/artifact/SJRfBcUuTxLEfq9WtrnzJQ
+(its `items` collection holds Build/Later/Skip and notes per item).
+
+- **One card per guest.** The database still keeps one `tasks` row per kind
+  of next step, each with its own owner and stage; `lib/live/guests.ts`
+  groups them by answer. Dragging a guest's card moves all their follow-ups
+  in view. "Not needed" shows as **Closed**.
+- **One email per guest** (`lib/live/followup.ts`, `buildEmail`), custom to
+  the mix they ticked, from C127's template doc. Order: fostering, FAM
+  (lead, serve), a call, giving. "Already involved" is ignored next to
+  anything else; prayer becomes a P.S. Whole-email versions for giving only,
+  prayer only, a foster family, a child welfare career, "not the right
+  season". Links are words, never written-out addresses: "Open in Gmail"
+  fills To, CC and subject and copies the formatted message to paste.
+- **Sender and copy** (`planFor`): the owner of the highest step sends; the
+  next distinct owner is copied (staff emails are on the Settings tab). The
+  giving owner follows up separately unless they are the sender.
+- **Routing** (`make_follow_ups()`): "Church coach" steps go to the coach
+  only when the church is Engaged or Equipped, else to the step's fallback
+  person (`fallback_owner_id`), else the FAM queue. `only_alone` steps
+  (pray, already involved, not the right season) make one follow-up only
+  when nothing else was ticked. `reroute_follow_ups()` (admins, Settings
+  tab) remakes untouched follow-ups under the current rules.
+- **Settings** (`hub_settings`): foster info session dates, links, the
+  catch-up cutoff date and count. `churches.myfam_url` holds each church's
+  MyFAM training link. Names of owners are set in the app, not the repo.
+- Reminders (`tasks.remind_on`), a catch-up/recent split, AND/OR/only
+  next-step filters, counts of what was ticked, a warning when someone was
+  already contacted since answering, "Log it and open the next guest", and
+  an Emails tab that previews any combination.
+
+Before that rework, `/live/experience` had three tabs.
 
 - **Follow-ups** – the work queue, as a sortable table or a board by stage
   (To do, Reached out, Responded, Step taken; Not needed is left off the

@@ -6,7 +6,9 @@ import { loadProfile, type Profile } from '../db';
 import { startTracking, track } from '@/lib/live/track';
 import { supabaseBrowser } from '../supabase';
 import { churchColumns, familyColumns, loadLive, personColumns, toFeedback, toFollowUp, toNextStep, toCareCommunity, toChild, toChurch, toFamily, toInteraction, toMember, toPerson, toRole, toStaff } from './db';
-import { EMPTY, type CareCommunity, type Child, type Church, type ChurchRole, type Family, type LiveData, type Feedback, type FeedbackKind, type FollowUp, type MemberRelationship, type Method, type NextStep, type Person } from './types';
+import { EMPTY, type CareCommunity, type Child, type Church, type ChurchRole, type Family, type LiveData, type Feedback, type FeedbackKind, type FollowUp, type MemberRelationship, type Method, type NextStep, type Person, type Staff } from './types';
+
+export type FollowUpPatch = Partial<Pick<FollowUp, 'stage' | 'staffId' | 'queue' | 'outcome' | 'remindOn'>>;
 
 export interface NewAdult {
   firstName: string;
@@ -81,11 +83,19 @@ interface LiveStore extends LiveData {
   dismiss: (kind: 'church_name' | 'people' | 'families' | 'churches', key: string) => Promise<boolean>;
   // Experience follow-up
   /** Move a follow-up to another stage, or hand it to a person or a shared queue. */
-  updateFollowUp: (id: string, patch: Partial<Pick<FollowUp, 'stage' | 'staffId' | 'queue' | 'outcome'>>) => Promise<boolean>;
+  updateFollowUp: (id: string, patch: FollowUpPatch) => Promise<boolean>;
+  /** The same change to several follow-ups at once, such as everything for one guest. */
+  updateFollowUps: (ids: string[], patch: FollowUpPatch) => Promise<boolean>;
+  /** Admins only: apply the current rules again to follow-ups nobody has started. The whole hub is read again afterwards. */
+  rerouteFollowUps: () => Promise<{ guests: number; removed: number; made: number } | null>;
+  /** Save one of the follow-up email settings. */
+  saveSetting: (key: string, value: string) => Promise<boolean>;
+  /** Change a staff member's name, team or email. */
+  updateStaff: (id: string, patch: Partial<Pick<Staff, 'name' | 'team' | 'email'>>) => Promise<boolean>;
   /** Record a guest's answers by hand. The database then makes their follow-ups. */
   addResponse: (r: NewResponse) => Promise<boolean>;
   /** Change how one of the form's choices is followed up. */
-  updateNextStep: (key: string, patch: Partial<Pick<NextStep, 'action' | 'route' | 'ownerId' | 'active'>>) => Promise<boolean>;
+  updateNextStep: (key: string, patch: Partial<Pick<NextStep, 'action' | 'route' | 'ownerId' | 'fallbackOwnerId' | 'active'>>) => Promise<boolean>;
   /** Add a staff member, so follow-ups can be given to them. */
   addStaff: (name: string, team: string) => Promise<boolean>;
   // Feedback
@@ -109,6 +119,15 @@ const orNull = (v: string) => (v.trim() ? v.trim() : null);
  * quick edits to one record can come back out of order, and replacing the whole
  * record with the slower answer would show the earlier edit as undone.
  */
+function followUpColumns(patch: FollowUpPatch): Record<string, unknown> {
+  const cols: Record<string, unknown> = {};
+  if (patch.stage !== undefined) cols.stage = patch.stage;
+  if (patch.staffId !== undefined) cols.coach_id = patch.staffId;
+  if (patch.queue !== undefined) cols.queue = patch.queue;
+  if (patch.outcome !== undefined) cols.outcome = orNull(patch.outcome);
+  if (patch.remindOn !== undefined) cols.remind_on = orNull(patch.remindOn);
+  return cols;
+}
 const changed = <T extends object>(saved: T, patch: Partial<T>): Partial<T> => {
   const out: Partial<T> = {};
   for (const k of Object.keys(patch) as (keyof T)[]) out[k] = saved[k];
@@ -372,15 +391,57 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
       },
 
       updateFollowUp: async (id, patch) => {
-        const cols: Record<string, unknown> = {};
-        if (patch.stage !== undefined) cols.stage = patch.stage;
-        if (patch.staffId !== undefined) cols.coach_id = patch.staffId;
-        if (patch.queue !== undefined) cols.queue = patch.queue;
-        if (patch.outcome !== undefined) cols.outcome = orNull(patch.outcome);
-        const row = await save('That change', (sb) => patchRow(sb, 'tasks', id, cols));
+        const row = await save('That change', (sb) => patchRow(sb, 'tasks', id, followUpColumns(patch)));
         if (!row) return false;
         const saved = changed(toFollowUp(row), patch);
         setData((d) => ({ ...d, followUps: d.followUps.map((f) => (f.id === id ? { ...f, ...saved } : f)) }));
+        return true;
+      },
+
+      updateFollowUps: async (ids, patch) => {
+        if (ids.length === 0) return true;
+        const rows = await save('That change', async (sb) => {
+          const { data: out, error: err } = await sb.from('tasks').update(followUpColumns(patch)).in('id', ids).select();
+          if (err) throw new Error(err.message);
+          return out ?? [];
+        });
+        if (!rows) return false;
+        const byId = new Map(rows.map((r) => [r.id as string, changed(toFollowUp(r), patch)]));
+        setData((d) => ({ ...d, followUps: d.followUps.map((f) => (byId.has(f.id) ? { ...f, ...byId.get(f.id) } : f)) }));
+        return true;
+      },
+
+      rerouteFollowUps: async () => {
+        const out = await save('Applying the rules', async (sb) => {
+          const { data: res, error: err } = await sb.rpc('reroute_follow_ups');
+          if (err) throw new Error(err.message);
+          return { res: res as { guests: number; removed: number; made: number }, live: await loadLive(sb) };
+        });
+        if (!out) return null;
+        setData(out.live);
+        return out.res;
+      },
+
+      saveSetting: async (key, value) => {
+        const ok = await save('That setting', async (sb) => {
+          const { error: err } = await sb.from('hub_settings').upsert({ key, value: value.trim(), updated_at: new Date().toISOString() });
+          if (err) throw new Error(err.message);
+          return true;
+        });
+        if (!ok) return false;
+        setData((d) => ({ ...d, settings: { ...d.settings, [key]: value.trim() } }));
+        return true;
+      },
+
+      updateStaff: async (id, patch) => {
+        const cols: Record<string, unknown> = {};
+        if (patch.name !== undefined) cols.name = patch.name.trim();
+        if (patch.team !== undefined) cols.team = patch.team;
+        if (patch.email !== undefined) cols.email = orNull(patch.email.toLowerCase());
+        const row = await save('That change', (sb) => patchRow(sb, 'coaches', id, cols));
+        if (!row) return false;
+        const saved = changed(toStaff(row), patch);
+        setData((d) => ({ ...d, staff: d.staff.map((s) => (s.id === id ? { ...s, ...saved } : s)) }));
         return true;
       },
 
@@ -413,6 +474,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
         if (patch.action !== undefined) cols.action = orNull(patch.action);
         if (patch.route !== undefined) cols.route = patch.route;
         if (patch.ownerId !== undefined) cols.owner_id = patch.ownerId;
+        if (patch.fallbackOwnerId !== undefined) cols.fallback_owner_id = patch.fallbackOwnerId;
         if (patch.active !== undefined) cols.active = patch.active;
         const row = await save('That change', async (sb) => {
           const { data: out, error: err } = await sb.from('next_step_options').update(cols).eq('key', key).select().single();

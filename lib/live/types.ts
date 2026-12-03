@@ -39,6 +39,7 @@ export interface Staff {
   id: string;
   name: string;
   team: string;
+  email: string;
 }
 
 export interface Church {
@@ -61,6 +62,8 @@ export interface Church {
   nextContactOn: string;
   notes: string;
   createdAt: string;
+  /** The church's own link for volunteers to start MyFAM training. */
+  myfamUrl: string;
 }
 
 export interface Person {
@@ -178,6 +181,11 @@ export interface NextStep {
   action: string;
   route: Route;
   ownerId: string | null;
+  /** For church coach steps: who follows up when the church has no FAM, or no church was given. */
+  fallbackOwnerId: string | null;
+  /** Only followed up when the guest ticked nothing else. */
+  onlyAlone: boolean;
+  /** Priority: the lowest is the guest's most important step. */
   sort: number;
   active: boolean;
 }
@@ -218,6 +226,8 @@ export interface FollowUp {
   responseId: string | null;
   nextStepKey: string | null;
   outcome: string;
+  /** The day it comes back to its owner, or ''. */
+  remindOn: string;
 }
 
 export interface Visit {
@@ -271,9 +281,11 @@ export interface LiveData {
   userNames: Record<string, string>;
   /** Data check items someone has looked at and left as they are, as "kind:key". */
   dismissed: string[];
+  /** Settings the follow-up emails read, such as foster class dates and links. */
+  settings: Record<string, string>;
 }
 
-export const EMPTY: LiveData = { staff: [], churches: [], people: [], roles: [], families: [], members: [], children: [], careCommunities: [], interactions: [], nextSteps: [], responses: [], followUps: [], visits: [], feedback: [], userNames: {}, dismissed: [] };
+export const EMPTY: LiveData = { staff: [], churches: [], people: [], roles: [], families: [], members: [], children: [], careCommunities: [], interactions: [], nextSteps: [], responses: [], followUps: [], visits: [], feedback: [], userNames: {}, dismissed: [], settings: {} };
 
 /** Age and age band worked out from the year of birth, so they never go stale. */
 export function ageBand(birthYear: number | null, year = new Date().getFullYear()): { age: number | null; band: string } {
