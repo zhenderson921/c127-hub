@@ -59,6 +59,7 @@ export interface PsPersonHistory {
 }
 export interface PsFamilyHistory {
   families: { id: string; name: string; status: string | null; since: string | null; closed: string | null; church: string | null }[];
+  children: { name: string; type: string | null }[];
   notes: { at: string | null; note: string }[];
   teams: { id: string; team: string | null; stage: string | null; from: string | null; to: string | null; update: string | null; members: number; events: number }[];
   messages: PsMessage[];

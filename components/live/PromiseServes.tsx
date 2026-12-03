@@ -197,6 +197,18 @@ export function PsFamilyPanel({ familyId }: { familyId: string }) {
                   {f.closed ? ` · closed ${psDate(f.closed)}` : ''}
                 </div>
               ))}
+              {data.children?.length > 0 && (
+                <div>
+                  <Small>Children in Promise Serves ({data.children.length})</Small>
+                  <ul className="mt-1 space-y-0.5">
+                    {data.children.map((c, i) => (
+                      <li key={i}>
+                        {c.name || 'No name'} <span className="text-ink-soft">· {c.type?.replace(/ Child$/, '') ?? 'Unknown'}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {data.teams.length > 0 && (
                 <div>
                   <Small>Care Communities</Small>

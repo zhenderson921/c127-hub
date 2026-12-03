@@ -14,7 +14,7 @@
 // The archive is kept apart from the hub's own records: loading it changes nothing
 // staff have entered, each person on the team can hide it in the Live tool, and
 // `select remove_promise_serves();` empties it. Running this again adds only what
-// is missing. Children's records are not loaded.
+// is missing. Children are kept as name and type under their family, nothing more.
 //
 // It never prints a person's or a family's details.
 
@@ -29,7 +29,7 @@ const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name
 const DIR = path.resolve(option('--dir', path.join(here, '..', '..', 'C127 Historic Docs')));
 const LOAD = args.includes('--load');
 
-// People whose record is a child's. They and everything tied only to them are left out.
+// People whose record is a child's. Only their name, type and family are kept (ps_children).
 const CHILD = new Set(['Adopted Child', 'Biological Child', 'Foster Child', 'Foster Family Child']);
 
 // ---------------------------------------------------------------------------
@@ -191,6 +191,13 @@ export function shape(files) {
     ps_messages: (raw.messages ?? []).filter((r) => !r.contact_external_id || keptMessages.has(r.external_id)).map((r) => ({
       id: r.external_id, body: t(r.body), sent_at: when(r.hs_timestamp), author_name: t(r.ps_author_name),
     })),
+    // Children: name and type only, one row per family Promise Serves had them in.
+    ps_children: (raw.people ?? []).filter((r) => children.has(r.external_id)).flatMap((r) => {
+      const fams = (raw.personOrg ?? []).filter((l) => l.contact_external_id === r.external_id && l.company_external_id.startsWith('family-'));
+      const type = (label) => (CHILD.has(label) ? label : CHILD.has(r.ps_contact_type) ? r.ps_contact_type : t(label) ?? t(r.ps_contact_type));
+      const base = { id: r.external_id, first_name: t(r.firstname), last_name: t(r.lastname), created_at: when(r.createdate) };
+      return fams.length ? fams.map((l) => ({ ...base, family_ps_id: l.company_external_id, child_type: type(l.association_label) })) : [{ ...base, family_ps_id: '', child_type: type('') }];
+    }),
     ps_message_links: (raw.messages ?? []).flatMap((r) =>
       [r.contact_external_id, r.deal_external_id, r.church_external_id]
         .filter((id) => t(id) && !children.has(id))
@@ -198,7 +205,7 @@ export function shape(files) {
     ),
   };
   // One row per key, as the tables require.
-  const keys = { ps_links: ['person_ps_id', 'org_ps_id', 'label'], ps_team_members: ['person_ps_id', 'team_ps_id', 'label'], ps_event_teams: ['event_ps_id', 'team_ps_id'], ps_event_people: ['person_ps_id', 'event_ps_id', 'label'], ps_message_links: ['message_ps_id', 'target_ps_id', 'kind'] };
+  const keys = { ps_links: ['person_ps_id', 'org_ps_id', 'label'], ps_team_members: ['person_ps_id', 'team_ps_id', 'label'], ps_event_teams: ['event_ps_id', 'team_ps_id'], ps_event_people: ['person_ps_id', 'event_ps_id', 'label'], ps_message_links: ['message_ps_id', 'target_ps_id', 'kind'], ps_children: ['id', 'family_ps_id'] };
   for (const [table, rows] of Object.entries(out)) {
     const k = keys[table] ?? ['id'];
     const seen = new Set();
@@ -209,7 +216,7 @@ export function shape(files) {
       return true;
     });
   }
-  return { out, childrenLeftOut: children.size };
+  return { out, children: children.size };
 }
 
 // ---------------------------------------------------------------------------
@@ -257,8 +264,8 @@ async function main() {
   for (const key of Object.keys(FILES)) console.log(`    ${key.padEnd(12)} ${files[key] ? path.relative(DIR, files[key]) : '(not found, skipped)'}`);
   if (!files.people) throw new Error('No Promise Serves people.csv found in that folder.');
 
-  const { out, childrenLeftOut } = shape(files);
-  console.log(`\nChildren's records left out: ${childrenLeftOut}`);
+  const { out, children } = shape(files);
+  console.log(`\nChildren: ${children}, kept as name and type under their family only`);
   console.log('Rows by table:');
   for (const [table, rows] of Object.entries(out)) console.log(`    ${String(rows.length).padStart(6)}  ${table}`);
 

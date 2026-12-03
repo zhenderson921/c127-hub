@@ -503,7 +503,8 @@ records (migration `20261203030000_promise_serves_archive.sql`):
   (through its matched adults). `link_promise_serves()` fills blanks and can be run
   again after the hub changes.
 - Loaded by `node scripts/promise-serves.mjs [--dir folder] --load`, which needs a hub
-  sign-in. Children's records are left out. Running it again adds only what is missing.
+  sign-in. Children are kept only as name and type under their family (`ps_children`,
+  migration `20261203040000`, Zane's choice). Running it again adds only what is missing.
   `select remove_promise_serves();` (admins) empties the archive.
 - In the Live tool: "From Promise Serves" panels on person, family and church pages
   (`components/live/PromiseServes.tsx`) and the Promise Serves page
