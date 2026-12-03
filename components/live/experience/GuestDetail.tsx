@@ -137,6 +137,7 @@ export function GuestDetail({ guest, onNext }: { guest: Guest; onNext?: () => vo
 
       <div className="mt-5">
         <h3 className="text-sm font-bold">Their follow-ups</h3>
+        <p className="mt-0.5 text-xs text-ink-soft">Change who owns a follow-up, or its stage, right here. The email<h3 className="text-sm font-bold">Their follow-ups</h3>rsquo;s sender and copy update to match.</p>
         <ul className="mt-2 divide-y divide-line rounded-md border border-line">
           {guest.tasks.map((t) => {
             const assigned = t.f.staffId ?? (t.f.queue ? `q:${t.f.queue}` : '');
@@ -147,7 +148,7 @@ export function GuestDetail({ guest, onNext }: { guest: Guest; onNext?: () => vo
                   {t.f.remindOn && isOpen(t.f.stage) && <div className={`mt-1 text-xs ${t.f.remindOn <= todayIso() ? 'font-semibold text-warn' : 'text-ink-soft'}`}>Reminder {fmtDateLong(new Date(`${t.f.remindOn}T12:00:00`).getTime())}</div>}
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
-                  <select aria-label="With" className="field py-1 text-xs" value={assigned} onChange={(e) => {
+                  <select aria-label="Owner" title="Who owns this follow-up" className="field py-1 text-xs" value={assigned} onChange={(e) => {
                     const v = e.target.value;
                     updateFollowUp(t.f.id, v.startsWith('q:') ? { queue: v.slice(2) as Queue, staffId: null } : { staffId: v, queue: null });
                   }}>
