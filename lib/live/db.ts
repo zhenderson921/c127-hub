@@ -39,7 +39,7 @@ export const toNextStep = (r: any): NextStep => ({ key: r.key, label: r.label, t
 export const toResponse = (r: any): Response => ({
   id: r.id, submittedAt: r.submitted_at, personId: r.person_id, firstName: r.first_name ?? '', lastName: r.last_name ?? '', email: r.email ?? '', phone: r.phone ?? '',
   homeChurchText: r.home_church_text ?? '', churchId: r.church_id, wallWords: r.wall_words ?? '', feeling: r.feeling ?? '', heardFrom: r.heard_from ?? '',
-  nextSteps: r.next_steps ?? [], describes: r.describes ?? [], comments: r.comments ?? '', likelyToInvite: r.likely_to_invite, source: r.source,
+  nextSteps: r.next_steps ?? [], describes: r.describes ?? [], comments: r.comments ?? '', likelyToInvite: r.likely_to_invite, social: r.social ?? '', source: r.source,
 });
 
 export const toFollowUp = (r: any): FollowUp => ({

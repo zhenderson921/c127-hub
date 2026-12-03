@@ -159,6 +159,7 @@ export function GuestDetail({ guest, onNext }: { guest: Guest; onNext?: () => vo
           {guest.response.wallWords && <p className="mt-1"><span className="text-ink-soft">Wrote on the wall:</span> {guest.response.wallWords}</p>}
           {guest.response.feeling && <p className="mt-1"><span className="text-ink-soft">Afterwards:</span> {guest.response.feeling}</p>}
           {guest.response.comments && <p className="mt-1"><span className="text-ink-soft">Anything else:</span> {guest.response.comments}</p>}
+          {guest.response.social && <p className="mt-1"><span className="text-ink-soft">Social:</span> {guest.response.social}</p>}
           {guest.response.describes.length > 0 && <p className="mt-1"><span className="text-ink-soft">Describes themselves as:</span> {guest.response.describes.join(', ')}</p>}
         </div>
       )}

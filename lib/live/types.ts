@@ -208,6 +208,7 @@ export interface Response {
   describes: string[];
   comments: string;
   likelyToInvite: number | null;
+  social: string;
   source: string;
 }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Badge, Panel } from '@/components/ui';
 import { useLive } from '@/lib/live/store';
 import { ROUTES, type NextStep, type Route, type Staff } from '@/lib/live/types';
@@ -66,6 +66,26 @@ function StaffEmail({ s }: { s: Staff }) {
   );
 }
 
+/** Where guests fill in the form. Answers land on the Follow-ups tab with their follow-ups already made. */
+function FormLink() {
+  const [copied, setCopied] = useState(false);
+  const [url, setUrl] = useState('/next-steps');
+  useEffect(() => setUrl(`${window.location.origin}/next-steps`), []);
+  return (
+    <Panel title="The My Next Steps form">
+      <div className="space-y-2 p-4 text-sm">
+        <p className="text-ink-soft">Guests fill this in after the Experience, with no sign-in. Each answer shows up here straight away, with its follow-ups made. It only offers churches that are not Closed.</p>
+        <div className="flex gap-2">
+          <input aria-label="Form link" readOnly className="field flex-1" value={url} onFocus={(e) => e.target.select()} />
+          <button className="btn-ghost" onClick={async () => { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? 'Copied' : 'Copy'}</button>
+          <a className="btn-ghost" href="/next-steps" target="_blank" rel="noreferrer">Open</a>
+        </div>
+        <p className="text-xs text-ink-soft">Test answers make real follow-ups. Use your own email, then close them.</p>
+      </div>
+    </Panel>
+  );
+}
+
 export function Settings() {
   const { nextSteps, staff, profile, updateNextStep, addStaff, rerouteFollowUps } = useLive();
   const [name, setName] = useState('');
@@ -110,6 +130,7 @@ export function Settings() {
         </Panel>
       </div>
       <div className="space-y-4">
+        <FormLink />
         <Panel title="What the emails say">
           <div className="space-y-4 p-4">{FIELDS.map((f) => <SettingField key={f.key} f={f} />)}</div>
         </Panel>
