@@ -37,6 +37,7 @@ function ChurchRecord({ church }: { church: Church }) {
   const [nextStep, setNextStep] = useState(church.nextStep);
   const [activities, setActivities] = useState(church.famActivities.join(', '));
   const [notes, setNotes] = useState(church.notes);
+  const [myfam, setMyfam] = useState(church.myfamUrl);
   const [person, setPerson] = useState<{ firstName: string; lastName: string; email: string; phone: string; role: ChurchRole; title: string }>({ firstName: '', lastName: '', email: '', phone: '', role: 'Advocate', title: '' });
   const [addingPerson, setAddingPerson] = useState(false);
   const address = [church.street, [church.city, [church.state, church.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(', ');
@@ -182,6 +183,11 @@ function ChurchRecord({ church }: { church: Church }) {
               <div className="col-span-2">
                 <label htmlFor="cd-act" className="label">FAM activities (separate with commas)</label>
                 <input id="cd-act" className="field" placeholder="Care Communities - Foster, CarePortal" value={activities} onChange={(e) => setActivities(e.target.value)} onBlur={saveActivities} />
+              </div>
+              <div className="col-span-2">
+                <label htmlFor="cd-myfam" className="label">MyFAM training link</label>
+                <input id="cd-myfam" type="url" className="field" placeholder="https://" value={myfam} onChange={(e) => setMyfam(e.target.value)} onBlur={() => myfam.trim() !== church.myfamUrl && updateChurch(church.id, { myfamUrl: myfam.trim() })} />
+                <p className="mt-0.5 text-xs text-ink-soft">Guests from this church who want to serve get this link in their follow-up email.</p>
               </div>
               <div className="col-span-2">
                 <label htmlFor="cd-step" className="label">Next step</label>
