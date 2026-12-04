@@ -492,16 +492,20 @@ spreadsheet's column name), the family connect form (Betsey to send it).
 
 ## Family Get Connected form
 
-Added 2026-12-03 from c127.org/connect, which Betsey sent (migration
-`20261203060000_family_connect_form.sql`). The public page is `/connect`
-(`app/connect`, let through by `middleware.ts`), with the same questions and
-wording as the Squarespace form. `submit_family_connect(jsonb)` checks and
+Added 2026-12-03 (migration `20261203060000_family_connect_form.sql`), then
+reworked the same day to match C127's HubSpot family form
+(51092912.hs-sites.com/family-form, migration `20261203070000`): role, county,
+date began, and "Total # of people at home", which opens Name, Year of Birth,
+Gender and Relationship for each home member (`family_requests.household`). The
+Gender and Relationship choices were not visible in the screenshots and are a
+guess (Female/Male; Bio/Foster/Adoptive/Kinship/Guardian). The public page is
+`/connect` (`app/connect`, let through by `middleware.ts`). `submit_family_connect(jsonb)` checks and
 saves each answer to `family_requests`; the same email on the same day is one
 answer and a hidden "website" field catches bots. Answers never create a family
 on their own, so the family list stays the source of truth: the Family requests
 page (`/live/family-requests`) lists them, and staff "Add as a new family"
-(adults, address, church, home types, care status "Care Requested" when a Care
-Community was ticked, the rest in notes and prayer request), tie it to a family
+(adults, home members born in the last 18 years as children, address, church,
+home types, care status "Care Requested" when a Care Community was ticked, the rest in notes and prayer request), tie it to a family
 already there, or mark it Not needed. It warns when the email is already a
 person in the hub. To use it, point c127.org/connect's button or link at the
 hub's `/connect`.
