@@ -1,13 +1,18 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { DateFilter, fitsAll, toMs, type DateConditions } from '@/components/live/DateFilter';
+import { Chip, FilterBar, Pop, SortChip, chipCaret, useAway } from '@/components/live/filters';
+import { Count, Initials, PageHeader, RowArrow } from '@/components/live/Header';
+import { IconPhone } from '@/components/live/icons';
 import { ChurchLink, PersonLink } from '@/components/live/links';
 import { SortTh, sortRows, type SortState } from '@/components/live/sort';
-import { Badge, PageHeader, Pager, Panel } from '@/components/ui';
+import { Badge, Pager, Panel } from '@/components/ui';
 import { churchLabel } from '@/lib/live/match';
 import { useSticky } from '@/lib/live/sticky';
+import { useIsMobile } from '@/lib/live/mobile';
 import { useLive } from '@/lib/live/store';
 import { personName, type Person } from '@/lib/live/types';
 import { downloadCsv, num } from '@/lib/util';
@@ -49,61 +54,58 @@ interface Option {
 
 /** A filter button that opens a tick-list. Ticking several means "any of these". */
 function FilterMenu({ label, options, selected, onChange, search }: { label: string; options: Option[]; selected: string[]; onChange: (v: string[]) => void; search?: boolean }) {
+  const mobile = useIsMobile();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', away);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('mousedown', away);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [open]);
+  useAway(ref, open, () => setOpen(false), mobile);
   const shown = options.filter((o) => !q.trim() || o.label.toLowerCase().includes(q.trim().toLowerCase()));
   const toggle = (v: string) => onChange(selected.includes(v) ? selected.filter((x) => x !== v) : [...selected, v]);
 
   return (
-    <div ref={ref} className="relative">
-      <button
-        aria-expanded={open}
-        aria-haspopup="true"
-        onClick={() => setOpen((o) => !o)}
-        className={`flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-semibold ${selected.length ? 'border-brand bg-brand-light text-brand-deep' : 'border-line bg-white text-ink hover:border-brand'}`}
-      >
-        {label}
-        {selected.length > 0 && <span className="num rounded-full bg-brand px-1.5 text-xs text-white">{selected.length}</span>}
-        <span aria-hidden className="text-xs text-ink-soft">▾</span>
-      </button>
-      {open && (
-        <div className="absolute left-0 z-20 mt-1 w-72 rounded-md border border-line bg-white shadow-xl">
-          {search && (
-            <div className="border-b border-line p-2">
-              <input autoFocus aria-label={`Search ${label.toLowerCase()}`} className="field" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
-            </div>
-          )}
-          <ul className="max-h-72 overflow-y-auto py-1">
-            {shown.map((o) => (
-              <li key={o.value}>
-                <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm hover:bg-brand-light/60">
-                  <input type="checkbox" checked={selected.includes(o.value)} onChange={() => toggle(o.value)} />
-                  <span className="min-w-0 flex-1 truncate">{o.label}</span>
-                  <span className="num text-xs text-ink-soft">{num(o.count)}</span>
-                </label>
-              </li>
-            ))}
-            {shown.length === 0 && <li className="px-3 py-2 text-sm text-ink-soft">Nothing matches.</li>}
-          </ul>
-          {selected.length > 0 && (
-            <div className="border-t border-line p-2 text-right">
-              <button className="text-xs font-semibold text-brand-dark underline" onClick={() => onChange([])}>Clear</button>
-            </div>
-          )}
-        </div>
+    <div ref={ref} className="relative shrink-0">
+      {mobile ? (
+        <Chip on={selected.length > 0} count={selected.length || undefined} aria-haspopup="dialog" data-track={label} onClick={() => setOpen(true)}>
+          {label}
+          {chipCaret}
+        </Chip>
+      ) : (
+        <button
+          aria-expanded={open}
+          aria-haspopup="true"
+          data-track={label}
+          onClick={() => setOpen((o) => !o)}
+          className={`flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-semibold ${selected.length ? 'border-brand bg-brand-light text-brand-deep' : 'border-line bg-white text-ink hover:border-brand'}`}
+        >
+          {label}
+          {selected.length > 0 && <span className="num rounded-full bg-brand px-1.5 text-xs text-white">{selected.length}</span>}
+          <span aria-hidden className="text-xs text-ink-soft">▾</span>
+        </button>
       )}
+      <Pop open={open} onClose={() => setOpen(false)} title={label}>
+        {search && (
+          <div className="pb-2 lg:border-b lg:border-line lg:p-2">
+            <input autoFocus={!mobile} aria-label={`Search ${label.toLowerCase()}`} className="field" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+        )}
+        <ul className="py-1 lg:max-h-72 lg:overflow-y-auto" data-private>
+          {shown.map((o) => (
+            <li key={o.value}>
+              <label className="flex min-h-[46px] cursor-pointer items-center gap-3 px-1.5 text-[15px] hover:bg-brand-light/60 lg:min-h-0 lg:gap-2 lg:px-3 lg:py-1.5 lg:text-sm">
+                <input type="checkbox" checked={selected.includes(o.value)} onChange={() => toggle(o.value)} />
+                <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                <span className="num text-xs text-ink-soft">{num(o.count)}</span>
+              </label>
+            </li>
+          ))}
+          {shown.length === 0 && <li className="px-3 py-2 text-sm text-ink-soft">Nothing matches.</li>}
+        </ul>
+        {selected.length > 0 && (
+          <div className="pt-2 text-right lg:border-t lg:border-line lg:p-2">
+            <button className="text-sm font-semibold text-brand-dark underline lg:text-xs" onClick={() => onChange([])}>Clear</button>
+          </div>
+        )}
+      </Pop>
     </div>
   );
 }
@@ -225,7 +227,7 @@ export default function LivePeoplePage() {
     <>
       <PageHeader title="People" sub="Every adult C127 knows, one record each: parents, advocates, pastors and church staff. Combine the filters to pull any list you need.">
         <button
-          className="btn-ghost"
+          className="btn-ghost hidden md:inline-flex"
           disabled={shown.length === 0}
           onClick={() =>
             downloadCsv('c127-people.csv', [
@@ -239,34 +241,58 @@ export default function LivePeoplePage() {
       </PageHeader>
 
       <Panel>
-        <div className="space-y-3 border-b border-line p-4">
-          <input aria-label="Search people" className="field max-w-md" placeholder="Search by name, email, phone or church" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
-          <div className="flex flex-wrap gap-2">
-            {FILTERS.map((f) => (
-              <FilterMenu key={f.key} label={f.label} search={f.search} options={options[f.key]} selected={filters[f.key]} onChange={(v) => setFilter(f.key, v)} />
-            ))}
-            <DateFilter
-              fields={[{ key: 'contacted', label: 'Last contacted' }, { key: 'visited', label: 'Last visited the Center' }, { key: 'answered', label: 'Answered My Next Steps' }, { key: 'added', label: 'Added to the hub' }]}
-              value={dates}
-              onChange={(v) => { setDates(v); setPage(0); }}
-            />
-          </div>
-          {active.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {active.map((a) => (
-                <button key={`${a.key}:${a.value}`} onClick={() => setFilter(a.key, filters[a.key].filter((v) => v !== a.value))} className="flex items-center gap-1.5 rounded-full bg-brand-light px-2.5 py-1 text-xs font-semibold text-brand-deep hover:bg-brand hover:text-white" title="Remove this filter">
-                  {a.label} <span aria-hidden>×</span>
-                </button>
-              ))}
-              <button className="ml-1 text-xs font-semibold text-ink-soft underline" onClick={() => { setFilters({ tags: [], churches: [], homeTypes: [], counties: [], cities: [], contact: [] }); setPage(0); }}>Clear all</button>
-            </div>
-          )}
-        </div>
-        <div className="px-4 py-2 text-xs text-ink-soft">
-          <span className="num font-semibold text-ink">{num(shown.length)}</span> {shown.length === 1 ? 'person' : 'people'}
-          {shown.length !== rows.length && <> of {num(rows.length)}</>}
-        </div>
-        <div className="overflow-x-auto">
+        <FilterBar
+          className="space-y-3 border-b border-line p-4"
+          filtersClassName="flex flex-wrap gap-2"
+          search={<input aria-label="Search people" className="field lg:max-w-md" placeholder="Search by name, email, phone or church" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />}
+          after={
+            active.length > 0 && (
+              <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto lg:flex-wrap" data-private>
+                {active.map((a) => (
+                  <button key={`${a.key}:${a.value}`} onClick={() => setFilter(a.key, filters[a.key].filter((v) => v !== a.value))} className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-brand-light px-2.5 py-1 text-xs font-semibold text-brand-deep hover:bg-brand hover:text-white" title="Remove this filter">
+                    {a.label} <span aria-hidden>×</span>
+                  </button>
+                ))}
+                <button className="ml-1 shrink-0 whitespace-nowrap text-xs font-semibold text-ink-soft underline" onClick={() => { setFilters({ tags: [], churches: [], homeTypes: [], counties: [], cities: [], contact: [] }); setPage(0); }}>Clear all</button>
+              </div>
+            )
+          }
+        >
+          <SortChip options={[{ col: 'name', label: 'Name' }, { col: 'church', label: 'Church' }, { col: 'city', label: 'City' }, { col: 'tags', label: 'Tags' }]} sort={sort} onSort={setSort} />
+          {FILTERS.map((f) => (
+            <FilterMenu key={f.key} label={f.label} search={f.search} options={options[f.key]} selected={filters[f.key]} onChange={(v) => setFilter(f.key, v)} />
+          ))}
+          <DateFilter
+            fields={[{ key: 'contacted', label: 'Last contacted' }, { key: 'visited', label: 'Last visited the Center' }, { key: 'answered', label: 'Answered My Next Steps' }, { key: 'added', label: 'Added to the hub' }]}
+            value={dates}
+            onChange={(v) => { setDates(v); setPage(0); }}
+          />
+        </FilterBar>
+        <Count n={shown.length} of={rows.length} one="person" many="people" />
+        {/* Phones: one row per person, the whole row opens them, and the phone icon calls. */}
+        <ul className="divide-y divide-line border-t border-line md:hidden" data-private>
+          {visible.map((r) => {
+            const name = personName(r.p) || 'Unnamed';
+            const where = [r.churchText || (r.p.homeChurchText ? `“${r.p.homeChurchText}”` : ''), r.p.city].filter(Boolean).join(' · ');
+            return (
+              <li key={r.p.id} className="press relative flex items-center gap-3 px-4 py-3">
+                <Initials name={name} />
+                <div className="min-w-0 flex-1">
+                  <Link href={`/live/people/${r.p.id}`} className="stretch-link block truncate text-[15px] font-semibold">{name}</Link>
+                  {where && <div className="truncate text-xs text-ink-soft">{where}</div>}
+                  <div className="mt-1 flex flex-wrap gap-1">{r.tags.map((t) => <Badge key={t} tone={tagTone(t)}>{t}</Badge>)}</div>
+                </div>
+                {r.p.phone ? (
+                  <a href={`tel:${r.p.phone}`} aria-label={`Call ${name}`} className="relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-light text-brand-deep active:bg-brand-mid"><IconPhone className="h-5 w-5" /></a>
+                ) : (
+                  <RowArrow />
+                )}
+              </li>
+            );
+          })}
+          {visible.length === 0 && <li className="px-4 py-10 text-center text-sm text-ink-soft">{rows.length === 0 ? 'No people yet.' : 'Nobody matches that search and those filters.'}</li>}
+        </ul>
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full">
             <thead className="border-y border-line bg-paper">
               <tr>

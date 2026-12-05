@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FamilyLink, PersonLink } from '@/components/live/links';
-import { Badge, PageHeader, Panel } from '@/components/ui';
+import { PageHeader } from '@/components/live/Header';
+import { Badge, Panel } from '@/components/ui';
 import { useLive } from '@/lib/live/store';
 import type { CareStatus, ChildRelationship, HomeType } from '@/lib/live/types';
 import { supabaseBrowser } from '@/lib/supabase';
@@ -154,13 +155,15 @@ export default function FamilyRequestsPage() {
   return (
     <div className="space-y-4">
       <PageHeader title="Family requests" sub="Families who filled in the Get Connected form. Add each one as a new family, or tie it to a family already in the hub." />
-      <div className="flex flex-wrap items-center gap-2">
-        {(['New', 'Added', 'Linked', 'Not needed', 'All'] as const).map((s) => (
-          <button key={s} onClick={() => setShow(s)} className={`rounded-md border px-3 py-1.5 text-sm font-semibold ${show === s ? 'border-brand bg-brand text-white' : 'border-line bg-white hover:border-brand'}`}>
-            {s}{s !== 'All' ? ` ${counts[s] ?? 0}` : ''}
-          </button>
-        ))}
-        <span className="ml-auto text-sm text-ink-soft">The form: <Link href="/connect" target="_blank" className="font-semibold text-brand-dark underline">{typeof window !== 'undefined' ? `${window.location.origin}/connect` : '/connect'}</Link></span>
+      <div className="space-y-2 lg:flex lg:flex-wrap lg:items-center lg:gap-2 lg:space-y-0">
+        <div className="no-scrollbar -mx-4 flex max-w-[100vw] gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0 lg:flex-wrap">
+          {(['New', 'Added', 'Linked', 'Not needed', 'All'] as const).map((s) => (
+            <button key={s} onClick={() => setShow(s)} aria-pressed={show === s} className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold lg:rounded-md lg:px-3 ${show === s ? 'border-brand bg-brand text-white' : 'border-line bg-white hover:border-brand'}`}>
+              {s}{s !== 'All' ? ` ${counts[s] ?? 0}` : ''}
+            </button>
+          ))}
+        </div>
+        <span className="block text-sm text-ink-soft lg:ml-auto lg:inline">The form: <Link href="/connect" target="_blank" className="break-all font-semibold text-brand-dark underline">{typeof window !== 'undefined' ? `${window.location.origin}/connect` : '/connect'}</Link></span>
       </div>
       {error && <p role="alert" className="rounded-md border border-warn bg-warn-light/60 px-3 py-2 text-sm">{error}</p>}
       {rows === null ? (
@@ -173,7 +176,7 @@ export default function FamilyRequestsPage() {
             const known = byEmail.get(r.email.toLowerCase()) ?? (r.spouse_email ? byEmail.get(r.spouse_email.toLowerCase()) : undefined);
             return (
               <li key={r.id} className="rounded-lg border border-line bg-white">
-                <button className="flex w-full flex-wrap items-center gap-2 p-4 text-left" onClick={() => setOpen(open === r.id ? null : r.id)} aria-expanded={open === r.id}>
+                <button className="press flex w-full flex-wrap items-center gap-2 p-4 text-left" onClick={() => setOpen(open === r.id ? null : r.id)} aria-expanded={open === r.id}>
                   <span className="font-semibold">{r.first_name} {r.last_name}{r.spouse_first_name ? ` & ${r.spouse_first_name}` : ''}</span>
                   {r.family_kinds.map((k) => <Badge key={k} tone="gray">{k}</Badge>)}
                   {r.status !== 'New' && <Badge tone={r.status === 'Not needed' ? 'gray' : 'good'}>{r.status}</Badge>}
@@ -202,7 +205,7 @@ function RequestDetail({ r, known, churchName, families, onAdd, onLink, onSkip }
   const [linking, setLinking] = useState(false);
   const [q, setQ] = useState(r.last_name);
   const matches = families.filter((f) => f.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 8);
-  const row = (label: string, v: React.ReactNode) => (v ? <div className="grid grid-cols-[11rem_minmax(0,1fr)] gap-2 py-1"><dt className="text-ink-soft">{label}</dt><dd className="whitespace-pre-line">{v}</dd></div> : null);
+  const row = (label: string, v: React.ReactNode) => (v ? <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2 py-1.5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:py-1"><dt className="text-ink-soft">{label}</dt><dd className="whitespace-pre-line">{v}</dd></div> : null);
   const run = async (fn: () => Promise<unknown>) => { setBusy(true); await fn(); setBusy(false); };
   return (
     <div className="border-t border-line p-4 text-sm">
@@ -248,7 +251,7 @@ function RequestDetail({ r, known, churchName, families, onAdd, onLink, onSkip }
           <input id={`fr-q-${r.id}`} className="field" value={q} onChange={(e) => setQ(e.target.value)} />
           <ul className="mt-2 divide-y divide-line">
             {matches.map((f) => (
-              <li key={f.id} className="flex items-center justify-between py-1.5">
+              <li key={f.id} className="flex items-center justify-between gap-2 py-1.5">
                 <span>{f.name}{f.city ? <span className="text-ink-soft"> · {f.city}</span> : null}</span>
                 <button className="btn-ghost py-1 text-xs" disabled={busy} onClick={() => run(() => onLink(f.id))}>This one</button>
               </li>

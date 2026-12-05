@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { SortTh, sortRows, type SortState } from '@/components/live/sort';
-import { Badge, PageHeader, Panel } from '@/components/ui';
+import { PageHeader } from '@/components/live/Header';
+import { Badge, Panel } from '@/components/ui';
 import { useSticky } from '@/lib/live/sticky';
 import { useLive } from '@/lib/live/store';
 import { supabaseBrowser } from '@/lib/supabase';

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase';
-import { ChurchPicker, NO_CHURCH, NOT_LISTED, Question, type Church } from '../next-steps/NextStepsForm';
+import { ChurchPicker, NO_CHURCH, NOT_LISTED, Question, choiceRow, goTo, type Church } from '../next-steps/NextStepsForm';
 
 // The questions and choices as C127's HubSpot family form words them (Betsey, 2026-12-03).
 
@@ -38,10 +38,10 @@ const EMPTY = {
 
 function Checks({ options, value, onChange }: { options: string[]; value: string[]; onChange: (v: string[]) => void }) {
   return (
-    <div className="mt-2 space-y-1">
+    <div className="mt-2 space-y-1.5">
       {options.map((o) => (
-        <label key={o} className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5 text-sm ${value.includes(o) ? 'border-brand bg-brand-light' : 'border-line bg-white'}`}>
-          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#00A499]" checked={value.includes(o)} onChange={() => onChange(value.includes(o) ? value.filter((x) => x !== o) : [...value, o])} />
+        <label key={o} className={choiceRow(value.includes(o))}>
+          <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#00A499]" checked={value.includes(o)} onChange={() => onChange(value.includes(o) ? value.filter((x) => x !== o) : [...value, o])} />
           <span>{o}</span>
         </label>
       ))}
@@ -72,12 +72,20 @@ export function ConnectForm() {
   }, []);
 
   const set = (k: keyof typeof EMPTY) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
+  // The right keyboard for each answer on a phone: @ for email, digits for a phone number or zip, capitals for names.
+  const keys = (k: string, type?: string): React.InputHTMLAttributes<HTMLInputElement> =>
+    type === 'email' ? { inputMode: 'email', autoCapitalize: 'none', autoCorrect: 'off' }
+    : type === 'tel' ? { inputMode: 'tel' }
+    : k === 'zip' ? { inputMode: 'numeric' }
+    : k === 'placements' ? { inputMode: 'numeric' }
+    : /name|city|county|street/.test(k) ? { autoCapitalize: 'words' }
+    : {};
   const text = (k: keyof typeof EMPTY, label: string, opts: { required?: boolean; hint?: string; type?: string; auto?: string; area?: boolean } = {}) => (
     <Question label={label} required={opts.required} hint={opts.hint} htmlFor={`fc-${k}`}>
       {opts.area ? (
         <textarea id={`fc-${k}`} rows={3} className="field" value={f[k]} onChange={set(k)} />
       ) : (
-        <input id={`fc-${k}`} type={opts.type ?? 'text'} autoComplete={opts.auto} className="field" value={f[k]} onChange={set(k)} />
+        <input id={`fc-${k}`} type={opts.type ?? 'text'} autoComplete={opts.auto} {...keys(k, opts.type)} className="field" value={f[k]} onChange={set(k)} />
       )}
     </Question>
   );
@@ -93,19 +101,24 @@ export function ConnectForm() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
-    const missing = [
-      !f.first_name.trim() && 'your first name',
-      !f.last_name.trim() && 'your last name',
-      !f.role && 'your role',
-      !f.email.trim() && 'your email',
-      !f.phone.trim() && 'your phone number',
-      (!f.street.trim() || !f.city.trim() || !f.county.trim() || !f.state.trim() || !f.zip.trim()) && 'your full address',
-      !kinds.length && 'how you classify your family',
-      !f.began && 'the date you began fostering or adopted',
-      f.people_count === '' && 'the total number of people at home',
-      !f.profession.trim() && 'your profession and company',
-    ].filter(Boolean);
-    if (missing.length) { setError(`Please add ${missing.join(', ')}.`); return; }
+    const addressGap = !f.street.trim() ? 'fc-street' : !f.city.trim() ? 'fc-city' : !f.county.trim() ? 'fc-county' : !f.state.trim() ? 'fc-state' : !f.zip.trim() ? 'fc-zip' : '';
+    const missing = ([
+      [!f.first_name.trim(), 'your first name', 'fc-first_name'],
+      [!f.last_name.trim(), 'your last name', 'fc-last_name'],
+      [!f.role, 'your role', 'fc-role'],
+      [!f.email.trim(), 'your email', 'fc-email'],
+      [!f.phone.trim(), 'your phone number', 'fc-phone'],
+      [!!addressGap, 'your full address', addressGap],
+      [!kinds.length, 'how you classify your family', 'fc-kinds'],
+      [!f.began, 'the date you began fostering or adopted', 'fc-began'],
+      [f.people_count === '', 'the total number of people at home', 'fc-people_count'],
+      [!f.profession.trim(), 'your profession and company', 'fc-profession'],
+    ] as [boolean, string, string][]).filter(([is]) => is);
+    if (missing.length) {
+      setError(`Please add ${missing.map(([, what]) => what).join(', ')}.`);
+      goTo(missing[0][2]);
+      return;
+    }
     const sb = supabaseBrowser();
     if (!sb) return;
     setBusy(true);
@@ -129,14 +142,14 @@ export function ConnectForm() {
   }
 
   return (
-    <div className="min-h-screen bg-paper">
-      <header className="bg-[#262626]">
+    <div className="phone-ui min-h-screen bg-paper">
+      <header className="pt-safe bg-[#262626]">
         <div className="mx-auto flex max-w-2xl items-center px-4 py-4">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/c127-logo-white.png" alt="Commission 127" className="h-9 w-auto" />
         </div>
       </header>
-      <main className="mx-auto max-w-2xl px-4 py-8">
+      <main className="mx-auto max-w-2xl px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-6 sm:py-8">
         <h1 className="font-display text-4xl tracking-wide text-ink">Get Connected</h1>
         {done ? (
           <div className="mt-6 rounded-lg border border-line bg-white p-6">
@@ -177,7 +190,7 @@ export function ConnectForm() {
               {text('zip', 'Zip Code', { required: true, auto: 'postal-code' })}
             </div>
             {text('birthdate', 'Your Birthday', { type: 'date' })}
-            <fieldset>
+            <fieldset id="fc-kinds" className="scroll-mt-4">
               <legend className="text-[15px] font-semibold leading-snug">How would you classify your family?<span className="text-brand-dark" aria-hidden> *</span></legend>
               <p className="mt-0.5 text-sm text-ink-soft">Select all that apply</p>
               <Checks options={FAMILY_KINDS} value={kinds} onChange={setKinds} />
@@ -228,7 +241,7 @@ export function ConnectForm() {
               <label>Website<input tabIndex={-1} autoComplete="off" value={f.website} onChange={set('website')} /></label>
             </div>
             {error && <p role="alert" className="rounded-md border border-warn bg-warn-light/60 px-3 py-2 text-sm">{error}</p>}
-            <button type="submit" className="btn-primary w-full py-3 text-base" disabled={busy || loadError}>{busy ? 'Sending…' : 'Submit'}</button>
+            <button type="submit" className="btn-primary h-14 w-full rounded-xl text-base sm:h-auto sm:rounded-md sm:py-3" disabled={busy || loadError}>{busy ? 'Sending…' : 'Submit'}</button>
           </form>
         )}
       </main>

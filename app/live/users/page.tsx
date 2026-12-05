@@ -3,7 +3,8 @@
 import { createClient } from '@supabase/supabase-js';
 import { useCallback, useEffect, useState } from 'react';
 import { SortTh, sortRows, type SortState } from '@/components/live/sort';
-import { Badge, PageHeader, Panel } from '@/components/ui';
+import { PageHeader } from '@/components/live/Header';
+import { Badge, Panel } from '@/components/ui';
 import { useLive } from '@/lib/live/store';
 import { SUPABASE_KEY, SUPABASE_URL, supabaseBrowser } from '@/lib/supabase';
 import { fmtDateLong } from '@/lib/util';
@@ -105,8 +106,34 @@ export default function UsersPage() {
       {notice && <div role="status" className="mb-4 rounded-md border border-brand/20 bg-brand-light px-4 py-2 text-sm text-brand-deep">{notice}</div>}
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Panel className="lg:col-span-2">
-          <div className="overflow-x-auto">
+        <Panel className="min-w-0 lg:col-span-2">
+          <ul className="divide-y divide-line md:hidden" data-private>
+            {sortRows(users, (u) => u.name || u.email, 1).map((u) => {
+              const me = u.id === profile.id;
+              const fixed = me || u.role === 'advocate';
+              return (
+                <li key={u.id} className="space-y-2 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="font-semibold">{u.name || <span className="font-normal text-ink-faint">No name</span>}{me && <span className="ml-2"><Badge tone="brand">You</Badge></span>}</p>
+                    <p className="break-all text-sm text-ink-soft">{u.email}</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                    {fixed ? <span>{ROLE_LABEL[u.role]}</span> : (
+                      <select aria-label={`Role for ${u.name || u.email}`} className="field w-auto" value={u.role} onChange={(e) => change(u, { role: e.target.value as User['role'] })}>
+                        <option value="staff">Staff</option><option value="coach">Coach</option>
+                      </select>
+                    )}
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" checked={u.isAdmin} disabled={fixed} onChange={(e) => change(u, { is_admin: e.target.checked })} />
+                      Admin
+                    </label>
+                    {!me && <button className="ml-auto py-2 text-sm text-ink-soft underline hover:text-alert" onClick={() => remove(u)}>Remove access</button>}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
             <table className="w-full">
               <thead className="border-b border-line bg-paper">
                 <tr><SortTh col="name" label="Name" sort={sort} onSort={setSort} /><SortTh col="email" label="Email" sort={sort} onSort={setSort} /><SortTh col="role" label="Role" sort={sort} onSort={setSort} /><SortTh col="admin" label="Admin" sort={sort} onSort={setSort} /><SortTh col="added" label="Added" sort={sort} onSort={setSort} /><th className="th"><span className="sr-only">Remove</span></th></tr>

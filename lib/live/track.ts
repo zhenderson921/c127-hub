@@ -85,7 +85,8 @@ export function startTracking() {
         if (url.origin === window.location.origin) return track('click', `Link to ${place(url.pathname).page}`);
         return track('click', tidy(hit.textContent) ?? 'A link out of the hub');
       }
-      const label = tidy(hit.getAttribute('aria-label') ?? hit.textContent);
+      // data-track names a button whose own words include what was picked, such as a filter chip.
+      const label = tidy(hit.getAttribute('data-track') ?? hit.getAttribute('aria-label') ?? hit.textContent);
       if (label) track('click', label);
     },
     true,

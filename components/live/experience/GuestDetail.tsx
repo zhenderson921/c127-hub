@@ -3,8 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChurchLink, PersonLink } from '@/components/live/links';
 import { Badge, Row } from '@/components/ui';
+import { IconMail, IconMessage, IconPhone } from '@/components/live/icons';
 import { toHtml, toPlain } from '@/lib/live/followup';
 import { isOpen, planFor, stageName, todayIso, type Guest } from '@/lib/live/guests';
+import { useIsMobile } from '@/lib/live/mobile';
 import { useLive } from '@/lib/live/store';
 import { METHODS, QUEUES, STAGES, type Method, type Queue, type Stage, type Track } from '@/lib/live/types';
 import { fmtDateLong } from '@/lib/util';
@@ -52,6 +54,7 @@ export function GuestDetail({ guest, onNext }: { guest: Guest; onNext?: () => vo
   const [remind, setRemind] = useState(0);
   const [remindDate, setRemindDate] = useState('');
   const [busy, setBusy] = useState(false);
+  const mobile = useIsMobile();
   const html = useMemo(() => toHtml(plan.email), [plan]);
 
   // The email starts as the draft and is theirs to change, links and all.
@@ -106,6 +109,13 @@ export function GuestDetail({ guest, onNext }: { guest: Guest; onNext?: () => vo
         {guest.catchUp && <Badge tone="gray">Catch-up</Badge>}
         {guest.tracks.map((t) => <Badge key={t} tone={trackTone(t)}>{t}</Badge>)}
       </div>
+      {mobile && (guest.phone || guest.email) && (
+        <div className="mb-3 grid grid-cols-3 gap-2" data-private>
+          {guest.phone && <a className="flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl bg-brand-light text-xs font-semibold text-brand-deep active:bg-brand-mid" href={`tel:${guest.phone}`} onClick={() => setMethod('Call')}><IconPhone className="h-5 w-5" />Call</a>}
+          {guest.phone && <a className="flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl bg-brand-light text-xs font-semibold text-brand-deep active:bg-brand-mid" href="#gd-text" onClick={(e) => { e.preventDefault(); document.getElementById('gd-text')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }}><IconMessage className="h-5 w-5" />Text</a>}
+          {guest.email && <a className="flex h-14 flex-col items-center justify-center gap-0.5 rounded-xl bg-brand-light text-xs font-semibold text-brand-deep active:bg-brand-mid" href="#gd-subject" onClick={(e) => { e.preventDefault(); document.getElementById('gd-subject')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}><IconMail className="h-5 w-5" />Email</a>}
+        </div>
+      )}
       <Row label="Guest">{guest.personId ? <PersonLink id={guest.personId}>{guest.name}</PersonLink> : guest.name}</Row>
       {guest.email && <Row label="Email"><span data-private>{guest.email}</span></Row>}
       {guest.phone && <Row label="Phone"><a data-private className="underline" href={`tel:${guest.phone}`}>{guest.phone}</a></Row>}
@@ -137,7 +147,7 @@ export function GuestDetail({ guest, onNext }: { guest: Guest; onNext?: () => vo
 
       <div className="mt-5">
         <h3 className="text-sm font-bold">Their follow-ups</h3>
-        <p className="mt-0.5 text-xs text-ink-soft">Change who owns a follow-up, or its stage, right here. The email<h3 className="text-sm font-bold">Their follow-ups</h3>rsquo;s sender and copy update to match.</p>
+        <p className="mt-0.5 text-xs text-ink-soft">Change who owns a follow-up, or its stage, right here. The email&rsquo;s sender and copy update to match.</p>
         <ul className="mt-2 divide-y divide-line rounded-md border border-line">
           {guest.tasks.map((t) => {
             const assigned = t.f.staffId ?? (t.f.queue ? `q:${t.f.queue}` : '');
@@ -148,14 +158,14 @@ export function GuestDetail({ guest, onNext }: { guest: Guest; onNext?: () => vo
                   {t.f.remindOn && isOpen(t.f.stage) && <div className={`mt-1 text-xs ${t.f.remindOn <= todayIso() ? 'font-semibold text-warn' : 'text-ink-soft'}`}>Reminder {fmtDateLong(new Date(`${t.f.remindOn}T12:00:00`).getTime())}</div>}
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
-                  <select aria-label="Owner" title="Who owns this follow-up" className="field py-1 text-xs" value={assigned} onChange={(e) => {
+                  <select aria-label="Owner" title="Who owns this follow-up" className="field py-1 lg:text-xs" value={assigned} onChange={(e) => {
                     const v = e.target.value;
                     updateFollowUp(t.f.id, v.startsWith('q:') ? { queue: v.slice(2) as Queue, staffId: null } : { staffId: v, queue: null });
                   }}>
                     <optgroup label="Shared queues">{QUEUES.map((x) => <option key={x} value={`q:${x}`}>{x} queue</option>)}</optgroup>
                     <optgroup label="People">{staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>
                   </select>
-                  <select aria-label="Stage" className="field py-1 text-xs" value={t.f.stage} onChange={(e) => updateFollowUp(t.f.id, { stage: e.target.value as Stage })}>
+                  <select aria-label="Stage" className="field py-1 lg:text-xs" value={t.f.stage} onChange={(e) => updateFollowUp(t.f.id, { stage: e.target.value as Stage })}>
                     {STAGES.map((s) => <option key={s} value={s}>{stageName(s)}</option>)}
                   </select>
                 </div>
@@ -226,9 +236,9 @@ export function GuestDetail({ guest, onNext }: { guest: Guest; onNext?: () => vo
             {copied === 'copy' ? 'Copied' : 'Copy the message'}
           </button>
         </div>
-        {copied === 'gmail' && <p className="mt-1.5 rounded-md bg-brand-light px-3 py-2 text-xs font-semibold text-brand-deep">The message is copied. Click into the Gmail message and paste it (⌘V on a Mac, Ctrl+V on Windows).</p>}
+        {copied === 'gmail' && <p className="mt-1.5 rounded-md bg-brand-light px-3 py-2 text-xs font-semibold text-brand-deep">{mobile ? 'The message is copied. In the Gmail message, press and hold where the message goes, then tap Paste.' : 'The message is copied. Click into the Gmail message and paste it (⌘V on a Mac, Ctrl+V on Windows).'}</p>}
         <a
-          className={`mt-2 block text-center text-xs font-semibold text-brand-dark underline ${guest.email ? '' : 'pointer-events-none opacity-50'}`}
+          className={`mt-2 block py-2 text-center text-sm font-semibold text-brand-dark underline lg:py-0 lg:text-xs ${guest.email ? '' : 'pointer-events-none opacity-50'}`}
           href={guest.email ? `mailto:${encodeURIComponent(guest.email)}?${plan.cc.length ? `cc=${encodeURIComponent(plan.cc.join(','))}&` : ''}subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(current().plain)}` : undefined}
           onClick={() => setMethod('Email')}
         >

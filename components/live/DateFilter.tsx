@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { Chip, Pop, chipCaret, useAway } from '@/components/live/filters';
+import { useIsMobile } from '@/lib/live/mobile';
 
 // Filtering a list by its dates: last contacted, added, next contact and so
 // on. One button opens every date the list has; each can be set on its own,
@@ -79,19 +81,10 @@ export const toMs = (v: string | null | undefined): number | null => (v ? new Da
 const active = (c: DateCondition | undefined) => !!c && c.preset !== 'any' && !(c.preset === 'custom' && !c.from && !c.to);
 
 export function DateFilter({ fields, value, onChange }: { fields: DateField[]; value: DateConditions; onChange: (v: DateConditions) => void }) {
+  const mobile = useIsMobile();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', away);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('mousedown', away);
-      document.removeEventListener('keydown', esc);
-    };
-  }, [open]);
+  useAway(ref, open, () => setOpen(false), mobile);
   const on = fields.filter((f) => active(value[f.key]));
   const set = (key: string, c: DateCondition) => {
     const next = { ...value, [key]: c };
@@ -100,20 +93,27 @@ export function DateFilter({ fields, value, onChange }: { fields: DateField[]; v
   };
 
   return (
-    <div ref={ref} className="relative">
-      <button
-        aria-expanded={open}
-        aria-haspopup="true"
-        onClick={() => setOpen((o) => !o)}
-        title={on.length ? on.map((f) => `${f.label}: ${labelOf(value[f.key].preset).toLowerCase()}`).join('; ') : 'Filter by a date'}
-        className={`flex items-center gap-1.5 whitespace-nowrap rounded-md border px-3 py-2 text-sm font-semibold ${on.length ? 'border-brand bg-brand-light text-brand-deep' : 'border-line bg-white text-ink hover:border-brand'}`}
-      >
-        Dates
-        {on.length > 0 && <span className="num rounded-full bg-brand px-1.5 text-xs text-white">{on.length}</span>}
-        <span aria-hidden className="text-xs text-ink-soft">▾</span>
-      </button>
-      {open && (
-        <div className="absolute right-0 z-20 mt-1 w-80 max-w-[90vw] rounded-md border border-line bg-white p-3 shadow-xl">
+    <div ref={ref} className="relative shrink-0">
+      {mobile ? (
+        <Chip on={on.length > 0} aria-haspopup="dialog" data-track="Dates" onClick={() => setOpen(true)} count={on.length || undefined}>
+          Dates
+          {chipCaret}
+        </Chip>
+      ) : (
+        <button
+          aria-expanded={open}
+          aria-haspopup="true"
+          onClick={() => setOpen((o) => !o)}
+          title={on.length ? on.map((f) => `${f.label}: ${labelOf(value[f.key].preset).toLowerCase()}`).join('; ') : 'Filter by a date'}
+          className={`flex items-center gap-1.5 whitespace-nowrap rounded-md border px-3 py-2 text-sm font-semibold ${on.length ? 'border-brand bg-brand-light text-brand-deep' : 'border-line bg-white text-ink hover:border-brand'}`}
+        >
+          Dates
+          {on.length > 0 && <span className="num rounded-full bg-brand px-1.5 text-xs text-white">{on.length}</span>}
+          <span aria-hidden className="text-xs text-ink-soft">▾</span>
+        </button>
+      )}
+      <Pop open={open} onClose={() => setOpen(false)} title="Dates" className="right-0 w-80">
+        <div className="lg:p-3">
           <div className="space-y-3">
             {fields.map((f) => {
               const c = value[f.key] ?? { preset: 'any' };
@@ -139,7 +139,7 @@ export function DateFilter({ fields, value, onChange }: { fields: DateField[]; v
             </div>
           )}
         </div>
-      )}
+      </Pop>
     </div>
   );
 }

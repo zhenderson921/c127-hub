@@ -4,7 +4,9 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { DateFilter, fitsAll, toMs, type DateConditions } from '@/components/live/DateFilter';
 import { SortTh, sortRows, type SortState } from '@/components/live/sort';
-import { Badge, Drawer, PageHeader, Panel, Row } from '@/components/ui';
+import { PageHeader } from '@/components/live/Header';
+import { Sheet } from '@/components/live/Sheet';
+import { Badge, Panel, Row } from '@/components/ui';
 import { useSticky } from '@/lib/live/sticky';
 import { useLive } from '@/lib/live/store';
 import { FEEDBACK_STATUSES, isOutstanding, type Feedback, type FeedbackStatus } from '@/lib/live/types';
@@ -59,9 +61,9 @@ export default function FeedbackPage() {
   return (
     <>
       <PageHeader title="Feedback" sub="Everything the team has sent from the Feedback button, with who sent it and what they were looking at. Only you see this page." />
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="no-scrollbar -mx-4 mb-4 flex max-w-[100vw] gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
         {(['Outstanding', ...FEEDBACK_STATUSES, 'All'] as const).map((s) => (
-          <button key={s} aria-pressed={show === s} onClick={() => setShow(s)} className={`rounded-lg border px-3 py-2 text-left ${show === s ? 'border-brand bg-brand-light' : 'border-line bg-white hover:border-brand'}`}>
+          <button key={s} aria-pressed={show === s} onClick={() => setShow(s)} className={`shrink-0 whitespace-nowrap rounded-lg border px-3 py-2 text-left ${show === s ? 'border-brand bg-brand-light' : 'border-line bg-white hover:border-brand'}`}>
             <div className="num font-display text-3xl leading-none">{num(s === 'Outstanding' ? feedback.filter(isOutstanding).length : s === 'All' ? feedback.length : count(s))}</div>
             <div className="mt-1 text-xs font-semibold text-ink-soft">{s}</div>
           </button>
@@ -76,7 +78,24 @@ export default function FeedbackPage() {
           </div>
           <DateFilter fields={[{ key: 'sent', label: 'Sent' }, { key: 'resolved', label: 'Done or closed' }]} value={dates} onChange={setDates} />
         </div>
-        <div className="overflow-x-auto">
+        <ul className="divide-y divide-line md:hidden" data-private>
+          {rows.map((f) => (
+            <li key={f.id}>
+              <button type="button" className="press block w-full px-4 py-3 text-left" onClick={() => setOpenId(f.id)}>
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold">{f.authorName || f.authorEmail || 'Someone'}</span>
+                  <Badge tone={kindTone(f.kind)}>{f.kind}</Badge>
+                  <Badge tone={statusTone(f.status)}>{f.status}</Badge>
+                  <span className="ml-auto text-xs text-ink-soft">{ago(when(f))}</span>
+                </span>
+                <span className="mt-1 line-clamp-3 block text-sm">{f.message}</span>
+                {f.pageLabel && <span className="mt-1 block text-xs text-ink-soft">Looking at {f.pageLabel}</span>}
+              </button>
+            </li>
+          ))}
+          {rows.length === 0 && <li className="px-4 py-10 text-center text-sm text-ink-soft">{feedback.length === 0 ? 'No feedback yet. It appears here as soon as someone sends some.' : show === 'Outstanding' ? 'Nothing outstanding. Everything sent so far has been dealt with.' : 'Nothing matches.'}</li>}
+        </ul>
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full">
             <thead className="border-b border-line bg-paper">
               <tr>
@@ -106,9 +125,9 @@ export default function FeedbackPage() {
         <div className="border-t border-line px-4 py-2 text-xs text-ink-soft"><span className="num font-semibold text-ink">{num(rows.length)}</span> shown</div>
       </Panel>
 
-      <Drawer open={!!open} onClose={() => setOpenId(null)} title={open ? `${open.kind} from ${open.authorName || 'someone'}` : ''}>
+      <Sheet open={!!open} onClose={() => setOpenId(null)} title={open ? `${open.kind} from ${open.authorName || 'someone'}` : ''} tall privateTitle>
         {open && <Detail key={open.id} f={open} />}
-      </Drawer>
+      </Sheet>
     </>
   );
 }
@@ -142,7 +161,7 @@ function Detail({ f }: { f: Feedback }) {
         </div>
         <label htmlFor="fbk-note" className="label mt-4">Your note</label>
         <textarea id="fbk-note" className="field" rows={3} placeholder="What you changed, or why not" value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => note !== f.builderNote && updateFeedback(f.id, { builderNote: note })} />
-        <p className="mt-1 text-xs text-ink-soft">The note saves when you click away. The sender does not see it.</p>
+        <p className="mt-1 text-xs text-ink-soft">The note saves when you click or tap away. The sender does not see it.</p>
       </div>
     </>
   );

@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 import { FeedbackButton } from '@/components/live/FeedbackButton';
+import { MobileTabs, MobileTop } from '@/components/live/MobileChrome';
+import { PullToRefresh } from '@/components/live/PullToRefresh';
 import { ShellFrame, type NavGroup } from '@/components/ShellFrame';
 import { isOutstanding } from '@/lib/live/types';
 import { useLive } from '@/lib/live/store';
@@ -74,6 +76,12 @@ export function LiveShell({ children }: { children: React.ReactNode }) {
       }
       error={error}
       clearError={clearError}
+      mobile={
+        // Signed in without a role keeps the plain Menu, which is where Sign out is.
+        !ready || team
+          ? { top: <MobileTop />, bottom: <MobileTabs admin={!!profile?.isAdmin} builder={!!profile?.isBuilder} name={profile?.fullName || profile?.email || ''} signOut={signOut} /> }
+          : undefined
+      }
       footer={
         <>
           {profile && <div className="mb-1 truncate text-white/70">{profile.fullName || profile.email}</div>}
@@ -85,6 +93,7 @@ export function LiveShell({ children }: { children: React.ReactNode }) {
     >
       {body}
       {ready && team && <FeedbackButton />}
+      {ready && team && <PullToRefresh />}
     </ShellFrame>
   );
 }

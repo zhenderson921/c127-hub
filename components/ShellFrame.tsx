@@ -20,6 +20,7 @@ export function ShellFrame({
   error,
   clearError,
   children,
+  mobile,
 }: {
   view: 'prototype' | 'live';
   groups: NavGroup[];
@@ -27,6 +28,8 @@ export function ShellFrame({
   error?: string | null;
   clearError?: () => void;
   children: React.ReactNode;
+  /** The Live tool's own top bar and tab bar for phones, in place of the Menu button. */
+  mobile?: { top: React.ReactNode; bottom: React.ReactNode };
 }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -75,7 +78,7 @@ export function ShellFrame({
   );
 
   return (
-    <div className="min-h-screen lg:flex">
+    <div className={`min-h-screen lg:flex ${mobile ? 'phone-ui' : ''}`}>
       <aside className="hidden w-60 shrink-0 flex-col bg-ink lg:flex lg:h-screen lg:sticky lg:top-0">
         <div className="border-b border-white/10 px-5 py-5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -84,14 +87,20 @@ export function ShellFrame({
         {nav}
       </aside>
 
-      <header className="sticky top-0 z-30 flex items-center justify-between bg-ink px-4 py-3 lg:hidden">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/c127-logo-white.png" alt="Commission 127" className="w-32" />
-        <button onClick={() => setOpen((o) => !o)} className="rounded-md border border-white/30 px-3 py-1 font-display text-lg tracking-wider text-white">
-          {open ? 'Close' : 'Menu'}
-        </button>
-      </header>
-      {open && <div className="fixed inset-x-0 bottom-0 top-[52px] z-30 flex flex-col bg-ink lg:hidden">{nav}</div>}
+      {mobile ? (
+        mobile.top
+      ) : (
+        <>
+          <header className="sticky top-0 z-30 flex items-center justify-between bg-ink px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] lg:hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/c127-logo-white.png" alt="Commission 127" className="w-32" />
+            <button onClick={() => setOpen((o) => !o)} className="rounded-md border border-white/30 px-3 py-1 font-display text-lg tracking-wider text-white">
+              {open ? 'Close' : 'Menu'}
+            </button>
+          </header>
+          {open && <div className="fixed inset-x-0 bottom-0 top-[calc(52px+env(safe-area-inset-top))] z-30 flex flex-col bg-ink lg:hidden">{nav}</div>}
+        </>
+      )}
 
       <div className="min-w-0 flex-1">
         {view === 'prototype' ? (
@@ -99,7 +108,7 @@ export function ShellFrame({
             Prototype with invented sample data. No real family, church, volunteer or donor appears here.
           </div>
         ) : (
-          <div className="border-b border-brand/20 bg-brand-light px-4 py-1.5 text-center text-xs text-brand-deep">
+          <div className={`border-b border-brand/20 bg-brand-light px-4 py-1.5 text-center text-xs text-brand-deep ${mobile ? 'hidden lg:block' : ''}`}>
             Live tool with C127&rsquo;s real records. Changes you make are saved for the whole team.
           </div>
         )}
@@ -109,8 +118,9 @@ export function ShellFrame({
             {clearError && <button onClick={clearError} className="shrink-0 font-semibold underline">Dismiss</button>}
           </div>
         )}
-        <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+        <main key={mobile ? path : undefined} className={`mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 ${mobile ? 'anim-page pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-4 lg:animate-none lg:py-6' : 'py-6'}`}>{children}</main>
       </div>
+      {mobile?.bottom}
     </div>
   );
 }

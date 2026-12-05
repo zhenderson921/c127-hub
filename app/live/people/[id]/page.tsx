@@ -7,6 +7,7 @@ import { ContactLog } from '@/components/live/ContactLog';
 import { PsPersonPanel } from '@/components/live/PromiseServes';
 import { ChurchSelect } from '@/components/live/fields';
 import { ChurchLink, FamilyLink, NotFound, PersonLink } from '@/components/live/links';
+import { QuickActions } from '@/components/live/QuickActions';
 import { Badge, Panel } from '@/components/ui';
 import { churchLabel } from '@/lib/live/match';
 import { useLive } from '@/lib/live/store';
@@ -58,17 +59,19 @@ function PersonRecord({ p }: { p: Person }) {
     <>
       <div className="mb-5">
         <div className="text-xs font-semibold uppercase tracking-widest text-ink-soft">Person</div>
-        <h1 className="font-display text-4xl leading-none tracking-wide text-ink">{personName(p)}</h1>
+        <h1 className="break-words font-display text-4xl leading-none tracking-wide text-ink">{personName(p)}</h1>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {tags.length ? tags.map((t) => <Badge key={t} tone={t === 'Experience guest' ? 'gray' : t === 'Family adult' ? 'brand' : t === 'Advocate' || t === 'Point Person' ? 'good' : 'warn'}>{t}</Badge>) : <Badge>No tag yet</Badge>}
-          {p.phone && <a className="btn-ghost py-1" href={`tel:${p.phone}`}>Call {p.phone}</a>}
-          {p.email && <a className="btn-ghost py-1" href={`mailto:${p.email}`}>Email</a>}
+          {p.phone && <a className="btn-ghost hidden py-1 lg:inline-flex" href={`tel:${p.phone}`}>Call {p.phone}</a>}
+          {p.email && <a className="btn-ghost hidden py-1 lg:inline-flex" href={`mailto:${p.email}`}>Email</a>}
         </div>
+        <QuickActions phone={p.phone} email={p.email} address={p.street ? [p.street, p.city, [p.state, p.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ') : ''} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
-          <Panel title="Connections">
+        {/* On a phone both columns dissolve into one, so the contact log comes straight after who they are tied to. */}
+        <div className="max-lg:contents lg:col-span-2 lg:space-y-4">
+          <Panel title="Connections" className="max-lg:order-1">
             {myFamilies.length === 0 && myRoles.length === 0 && !home && <p className="p-4 text-sm text-ink-soft">Not linked to a family or a church yet.</p>}
             <ul className="divide-y divide-line">
               {myFamilies.map(({ m, f }) => {
@@ -98,7 +101,7 @@ function PersonRecord({ p }: { p: Person }) {
           </Panel>
 
           {(myResponses.length > 0 || myVisits.length > 0) && (
-            <Panel title="The Experience" action={<Link className="text-xs font-semibold text-brand-dark underline" href="/live/experience">Open follow-ups</Link>}>
+            <Panel className="max-lg:order-3" title="The Experience" action={<Link className="text-xs font-semibold text-brand-dark underline" href="/live/experience">Open follow-ups</Link>}>
               <ul className="divide-y divide-line">
                 {myResponses.map((r) => (
                   <li key={r.id} className="px-4 py-3 text-sm">
@@ -118,9 +121,9 @@ function PersonRecord({ p }: { p: Person }) {
             </Panel>
           )}
 
-          <AdvocatePanel p={p} />
+          <div className="empty:hidden max-lg:order-4"><AdvocatePanel p={p} /></div>
 
-          <Panel title="Details">
+          <Panel title="Details" className="max-lg:order-5">
             <div className="grid grid-cols-6 gap-2 p-4">
               {field('firstName', 'First name', { span: 'col-span-3' })}
               {field('lastName', 'Last name', { span: 'col-span-3' })}
@@ -139,16 +142,16 @@ function PersonRecord({ p }: { p: Person }) {
                 <label htmlFor="pd-notes" className="label">Notes</label>
                 <textarea id="pd-notes" className="field" rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} onBlur={() => form.notes !== p.notes && updatePerson(p.id, { notes: form.notes })} />
               </div>
-              <p className="col-span-6 text-xs text-ink-soft">Each field saves when you click away from it.</p>
+              <p className="col-span-6 text-xs text-ink-soft">Each field saves when you click or tap away from it.</p>
             </div>
           </Panel>
         </div>
 
-        <div>
-          <Panel>
+        <div className="max-lg:contents">
+          <Panel className="max-lg:order-2">
             <div className="px-4 pb-4 [&>div]:mt-4"><ContactLog about={{ personId: p.id }} entries={log} /></div>
           </Panel>
-          <div className="mt-4"><PsPersonPanel personId={p.id} /></div>
+          <div className="empty:hidden max-lg:order-6 lg:mt-4"><PsPersonPanel personId={p.id} /></div>
         </div>
       </div>
     </>

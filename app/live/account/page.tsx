@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { PreviewTag, usePreviewConnection } from '@/components/live/SendPreview';
-import { Badge, PageHeader, Panel } from '@/components/ui';
+import { PageHeader } from '@/components/live/Header';
+import { Badge, Panel } from '@/components/ui';
 import { useLive } from '@/lib/live/store';
 import { supabaseBrowser } from '@/lib/supabase';
 

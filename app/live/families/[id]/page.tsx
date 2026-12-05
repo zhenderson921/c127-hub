@@ -7,6 +7,7 @@ import { PsFamilyPanel } from '@/components/live/PromiseServes';
 import { ContactLog, lastContact } from '@/components/live/ContactLog';
 import { ChurchSelect, HomeTypePicker } from '@/components/live/fields';
 import { ChurchLink, NotFound, PersonLink } from '@/components/live/links';
+import { QuickActions } from '@/components/live/QuickActions';
 import { Badge, Panel, Row } from '@/components/ui';
 import { churchLabel } from '@/lib/live/match';
 import { useLive } from '@/lib/live/store';
@@ -46,6 +47,8 @@ function FamilyRecord({ family }: { family: Family }) {
   const label = careLabel(family, careCommunities);
   const address = [family.street, family.unit].filter(Boolean).join(', ');
   const cityLine = [family.city, [family.state, family.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  // The adult the phone's Call, Text and Email buttons reach: the main contact, or the first with a phone or email.
+  const main = adults.find((a) => a.p && (a.p.phone || a.p.email))?.p;
 
   async function submitKid(e: React.FormEvent) {
     e.preventDefault();
@@ -57,17 +60,19 @@ function FamilyRecord({ family }: { family: Family }) {
     <>
       <div className="mb-5">
         <div className="text-xs font-semibold uppercase tracking-widest text-ink-soft">Family</div>
-        <h1 className="font-display text-4xl leading-none tracking-wide text-ink">{family.name}</h1>
+        <h1 className="break-words font-display text-4xl leading-none tracking-wide text-ink">{family.name}</h1>
         <div className="mt-2 flex flex-wrap gap-2">
           {family.homeTypes.map((t) => <Badge key={t} tone="brand">{t}</Badge>)}
           <Badge tone={family.familyStatus === 'Active' ? 'good' : 'gray'}>{family.familyStatus}</Badge>
           <Badge tone={careTone(label)}>{label}</Badge>
         </div>
+        <QuickActions phone={main?.phone} email={main?.email} who={main?.firstName} address={address || cityLine ? [address, cityLine].filter(Boolean).join(', ') : ''} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
-          <Panel title="Adults in the home">
+        {/* On a phone both columns dissolve into one, so who to call, the details at a glance and the contact log come first. */}
+        <div className="max-lg:contents lg:col-span-2 lg:space-y-4">
+          <Panel title="Adults in the home" className="max-lg:order-1">
             {adults.length === 0 ? (
               <p className="p-4 text-sm text-ink-soft">No adults recorded.</p>
             ) : (
@@ -75,10 +80,9 @@ function FamilyRecord({ family }: { family: Family }) {
                 {adults.map(({ m, p }) => (
                   <li key={m.personId} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
                     <span><PersonLink id={m.personId}>{personName(p) || 'Unnamed'}</PersonLink> <span className="text-ink-soft">· {m.relationship}{m.isPrimary ? ' · main contact' : ''}</span></span>
-                    <span className="text-ink-soft">
-                      {p?.phone && <a className="underline" href={`tel:${p.phone}`}>{p.phone}</a>}
-                      {p?.phone && p?.email && ' · '}
-                      {p?.email && <a className="underline" href={`mailto:${p.email}`}>{p.email}</a>}
+                    <span className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-ink-soft">
+                      {p?.phone && <a className="py-1 underline lg:py-0" href={`tel:${p.phone}`}>{p.phone}</a>}
+                      {p?.email && <a className="min-w-0 break-all py-1 underline lg:py-0" href={`mailto:${p.email}`}>{p.email}</a>}
                       {!p?.phone && !p?.email && 'No phone or email yet'}
                     </span>
                   </li>
@@ -87,7 +91,7 @@ function FamilyRecord({ family }: { family: Family }) {
             )}
           </Panel>
 
-          <Panel title="Churches">
+          <Panel title="Churches" className="max-lg:order-4">
             <div className="grid gap-4 p-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="fd-home" className="label">Home church (where they attend)</label>
@@ -106,7 +110,7 @@ function FamilyRecord({ family }: { family: Family }) {
             </div>
           </Panel>
 
-          <Panel title="Children">
+          <Panel title="Children" className="max-lg:order-5">
             <p className="px-4 pt-3 text-xs text-ink-soft">First name and year of birth only. Ages are worked out, so they stay right as the children grow.</p>
             {kids.length > 0 && (
               <ul className="mt-2 divide-y divide-line border-y border-line">
@@ -134,7 +138,7 @@ function FamilyRecord({ family }: { family: Family }) {
             </form>
           </Panel>
 
-          <Panel title="Care Community">
+          <Panel title="Care Community" className="max-lg:order-6">
             <div className="p-4">
               {ccs.length === 0 && <p className="text-sm text-ink-soft">This family has not had a Care Community.</p>}
               <ul className="space-y-2">
@@ -158,19 +162,19 @@ function FamilyRecord({ family }: { family: Family }) {
             </div>
           </Panel>
 
-          <Panel title="Prayer and notes">
+          <Panel title="Prayer and notes" className="max-lg:order-7">
             <div className="p-4">
               <label htmlFor="fd-prayer" className="label">Prayer request</label>
               <textarea id="fd-prayer" className="field" rows={2} value={prayer} onChange={(e) => setPrayer(e.target.value)} onBlur={() => prayer !== family.prayerRequest && updateFamily(family.id, { prayerRequest: prayer })} />
               <label htmlFor="fd-notes" className="label mt-3">Notes</label>
               <textarea id="fd-notes" className="field" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== family.notes && updateFamily(family.id, { notes })} />
-              <p className="mt-1 text-xs text-ink-soft">These save when you click away.</p>
+              <p className="mt-1 text-xs text-ink-soft">These save when you click or tap away.</p>
             </div>
           </Panel>
         </div>
 
-        <div className="space-y-4">
-          <Panel title="At a glance">
+        <div className="max-lg:contents lg:space-y-4">
+          <Panel title="At a glance" className="max-lg:order-2">
             <div className="px-4 py-2">
               <Row label="Address">{address || cityLine ? <>{address}{address && cityLine && <br />}{cityLine}</> : 'Not recorded'}</Row>
               {family.county && <Row label="County">{family.county}</Row>}
@@ -179,13 +183,13 @@ function FamilyRecord({ family }: { family: Family }) {
               {lc.attempt !== null && lc.attempt !== lc.reached && <Row label="Last attempt">{ago(lc.attempt)}</Row>}
             </div>
             <div className="grid grid-cols-2 gap-2 border-t border-line p-4">
-              <div>
+              <div className="max-sm:col-span-2">
                 <label htmlFor="fd-status" className="label">Family status</label>
                 <select id="fd-status" className="field" value={family.familyStatus} onChange={(e) => updateFamily(family.id, { familyStatus: e.target.value as FamilyStatus })}>
                   {FAMILY_STATUSES.map((s) => <option key={s}>{s}</option>)}
                 </select>
               </div>
-              <div>
+              <div className="max-sm:col-span-2">
                 <label htmlFor="fd-care" className="label">Care</label>
                 <select id="fd-care" className="field" value={family.careStatus} onChange={(e) => updateFamily(family.id, { careStatus: e.target.value as CareStatus })}>
                   {CARE_STATUSES.map((s) => <option key={s}>{s}</option>)}
@@ -201,11 +205,11 @@ function FamilyRecord({ family }: { family: Family }) {
               </div>
             </div>
           </Panel>
-          <NearFamily family={family} />
-          <Panel>
+          <div className="empty:hidden max-lg:order-8"><NearFamily family={family} /></div>
+          <Panel className="max-lg:order-3">
             <div className="px-4 pb-4 [&>div]:mt-4"><ContactLog about={{ familyId: family.id }} entries={log} /></div>
           </Panel>
-          <PsFamilyPanel familyId={family.id} />
+          <div className="empty:hidden max-lg:order-9"><PsFamilyPanel familyId={family.id} /></div>
         </div>
       </div>
     </>
