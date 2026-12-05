@@ -38,10 +38,11 @@ export function SortTh({ col, label, sort, onSort, right }: { col: string; label
 /** The Table / Board switch shown above anything that moves through stages. */
 export function ViewSwitch({ view, onChange }: { view: 'table' | 'board'; onChange: (v: 'table' | 'board') => void }) {
   return (
-    <div className="inline-grid grid-cols-2 rounded-md border border-line bg-white p-0.5 text-sm font-semibold" role="group" aria-label="How to show this list">
+    <div className="inline-grid shrink-0 grid-cols-2 rounded-md border border-line bg-white p-0.5 text-sm font-semibold" role="group" aria-label="How to show this list">
       {(['table', 'board'] as const).map((v) => (
-        <button key={v} aria-pressed={view === v} onClick={() => onChange(v)} className={`rounded px-3 py-1 capitalize ${view === v ? 'bg-brand text-white' : 'text-ink-soft hover:text-ink'}`}>
-          {v}
+        <button key={v} aria-pressed={view === v} data-track={v === 'table' ? 'Table' : 'Board'} onClick={() => onChange(v)} className={`rounded px-3 py-1 ${view === v ? 'bg-brand text-white' : 'text-ink-soft hover:text-ink'}`}>
+          {/* On a phone the table is shown as a list of cards. */}
+          {v === 'table' ? <><span className="md:hidden">List</span><span className="hidden md:inline">Table</span></> : 'Board'}
         </button>
       ))}
     </div>

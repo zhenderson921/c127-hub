@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { lastContact } from '@/components/live/ContactLog';
@@ -8,11 +9,14 @@ import { DateFilter, fitsAll, toMs, type DateConditions } from '@/components/liv
 import { ChurchSelect, HomeTypePicker } from '@/components/live/fields';
 import { ChurchLink, FamilyLink } from '@/components/live/links';
 import { SortTh, sortRows, type SortState } from '@/components/live/sort';
-import { Badge, Drawer, PageHeader, Pager, Panel } from '@/components/ui';
+import { FilterBar, SelectFilter, SortChip } from '@/components/live/filters';
+import { Count, PageHeader, RowArrow } from '@/components/live/Header';
+import { Sheet } from '@/components/live/Sheet';
+import { Badge, Pager, Panel } from '@/components/ui';
 import { useSticky } from '@/lib/live/sticky';
 import { useLive, type NewAdult } from '@/lib/live/store';
 import { CARE_STATUSES, HOME_TYPES, MARITAL_STATUSES, MEMBER_RELATIONSHIPS, SERVING_STATUSES, AGE_BANDS, careLabel, childBand, personName, type CareStatus, type HomeType, type MaritalStatus, type MemberRelationship } from '@/lib/live/types';
-import { ago, daysSince, downloadCsv, fmtDateLong, num } from '@/lib/util';
+import { ago, daysSince, downloadCsv, fmtDateLong } from '@/lib/util';
 
 const PER = 25;
 const careTone = (label: string) => (label === 'Active Care Community' ? 'good' : label === 'Priority Care' ? 'alert' : label === 'Care Requested' || label === 'Building team' ? 'warn' : 'gray');
@@ -146,7 +150,7 @@ export default function LiveFamiliesPage() {
     <>
       <PageHeader title="Families" sub="Every family C127 walks alongside. This is the real list: what you add or change here is saved for the whole team.">
         <button
-          className="btn-ghost"
+          className="btn-ghost hidden md:inline-flex"
           disabled={rows.length === 0}
           onClick={() =>
             downloadCsv('c127-families.csv', [
@@ -168,37 +172,64 @@ export default function LiveFamiliesPage() {
       </PageHeader>
 
       <Panel>
-        <div className="grid gap-3 border-b border-line p-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
-          <div>
-            <label htmlFor="lf-q" className="label">Search</label>
-            <input id="lf-q" className="field" placeholder="Family, parent, city or church" value={q} onChange={(e) => set(() => setQ(e.target.value))} />
-          </div>
+        <FilterBar
+          className="grid gap-3 border-b border-line p-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8"
+          search={
+            <div>
+              <label htmlFor="lf-q" className="label">Search</label>
+              <input id="lf-q" className="field" placeholder="Family, parent, city or church" value={q} onChange={(e) => set(() => setQ(e.target.value))} />
+            </div>
+          }
+        >
+          <SortChip options={[{ col: 'family', label: 'Family name' }, { col: 'last', label: 'Last connected' }, { col: 'city', label: 'City' }, { col: 'care', label: 'Care' }, { col: 'children', label: 'Children' }, { col: 'serving', label: 'Serving church' }]} sort={sort} onSort={setSort} />
           <MultiFilter id="lf-care" label="Care" options={[...careOptions.map((c) => ({ value: c, label: c })), { value: 'Closed families', label: 'Closed families' }]} value={care} onChange={(v) => set(() => setCare(v))} />
           <MultiFilter id="lf-type" label="Home type" options={HOME_TYPES.map((t) => ({ value: t, label: t }))} value={type} onChange={(v) => set(() => setType(v))} mode={typeMode} onMode={(m) => set(() => setTypeMode(m))} />
           <MultiFilter id="lf-county" label="County" options={counties.map((c) => ({ value: c, label: c }))} value={county} onChange={(v) => set(() => setCounty(v))} />
-          <div>
-            <label htmlFor="lf-conn" className="label">Serving church</label>
-            <select id="lf-conn" className="field" value={conn} onChange={(e) => set(() => setConn(e.target.value))}>
-              <option>All</option><option>Served by a church</option><option>No serving church</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="lf-kids" className="label">Children in the home</label>
-            <select id="lf-kids" className="field" value={kids} onChange={(e) => set(() => setKids(e.target.value))}>
-              <option>Any</option><option>None</option><option>1</option><option>2</option><option>3</option><option>4 or more</option>
-            </select>
-          </div>
+          <SelectFilter id="lf-conn" label="Serving church" value={conn} off="All" onChange={(v) => set(() => setConn(v))} options={['All', 'Served by a church', 'No serving church'].map((o) => ({ value: o, label: o }))} />
+          <SelectFilter id="lf-kids" label="Children in the home" value={kids} off="Any" onChange={(v) => set(() => setKids(v))} options={['Any', 'None', '1', '2', '3', '4 or more'].map((o) => ({ value: o, label: o === 'Any' || o === 'None' ? o : `${o} ${o === '1' ? 'child' : 'children'}` }))} />
           <MultiFilter id="lf-age" label="Child age" options={AGE_BANDS.map((b) => ({ value: b, label: b }))} value={age} onChange={(v) => set(() => setAge(v))} mode={ageMode} onMode={(m) => set(() => setAgeMode(m))} allLabel="Any" />
-          <div className="flex items-end">
+          <div className="flex shrink-0 items-end">
             <DateFilter
               fields={[{ key: 'connected', label: 'Last connected' }, { key: 'attempt', label: 'Last attempt to reach them' }, { key: 'next', label: 'Next contact', kind: 'ahead' }, { key: 'launched', label: 'Care Community launched' }, { key: 'added', label: 'Added to the hub' }]}
               value={dates}
               onChange={(v) => set(() => setDates(v))}
             />
           </div>
-        </div>
-        <div className="px-4 py-2 text-xs text-ink-soft"><span className="num font-semibold text-ink">{num(rows.length)}</span> {rows.length === 1 ? 'family' : 'families'}</div>
-        <div className="overflow-x-auto">
+        </FilterBar>
+        <Count n={rows.length} one="family" many="families" />
+        {/* Phones: one row per family; the whole row opens it. */}
+        <ul className="divide-y divide-line border-t border-line md:hidden" data-private>
+          {shown.map((f) => {
+            const lc = lastContact(contactBy[f.id] ?? []);
+            const stale = lc.reached === null || daysSince(lc.reached) >= 30;
+            const serving = f.servingChurchId && churchById[f.servingChurchId] ? churchById[f.servingChurchId].name : '';
+            const kidsHere = kidCount[f.id] || 0;
+            return (
+              <li key={f.id}>
+                <Link href={`/live/families/${f.id}`} className="press flex items-center gap-3 px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="truncate text-[15px] font-semibold">{f.name}</span>
+                      <span className={`shrink-0 text-xs ${stale ? 'font-semibold text-warn' : 'text-ink-soft'}`}>{lc.reached ? ago(lc.reached) : 'Never reached'}</span>
+                    </div>
+                    <div className="truncate text-xs text-ink-soft">
+                      {[firstNames[f.id]?.join(' & '), f.city, kidsHere ? `${kidsHere} ${kidsHere === 1 ? 'child' : 'children'}` : ''].filter(Boolean).join(' · ')}
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                      <Badge tone={careTone(labels[f.id])}>{labels[f.id]}</Badge>
+                      {f.familyStatus !== 'Active' && <Badge>{f.familyStatus}</Badge>}
+                      {f.homeTypes.map((t) => <Badge key={t} tone="brand">{t}</Badge>)}
+                    </div>
+                    {serving && <div className="mt-1 truncate text-xs text-ink-soft">Served by {serving}</div>}
+                  </div>
+                  <RowArrow />
+                </Link>
+              </li>
+            );
+          })}
+          {shown.length === 0 && <li className="px-4 py-10 text-center text-sm text-ink-soft">{families.length === 0 ? 'No families yet. Add the first one.' : 'No families match those filters.'}</li>}
+        </ul>
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full">
             <thead className="border-y border-line bg-paper">
               <tr>
@@ -243,9 +274,9 @@ export default function LiveFamiliesPage() {
         <Pager page={page} pages={pages} onPage={setPage} />
       </Panel>
 
-      <Drawer open={adding} onClose={() => setAdding(false)} title="Add a family">
+      <Sheet tall open={adding} onClose={() => setAdding(false)} title="Add a family">
         {adding && <AddFamily onDone={(id) => { setAdding(false); if (id) router.push(`/live/families/${id}`); }} />}
-      </Drawer>
+      </Sheet>
 
     </>
   );

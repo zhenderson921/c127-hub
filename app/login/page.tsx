@@ -50,7 +50,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-ink px-4 py-10">
+    <main className="phone-ui flex min-h-[100dvh] flex-col items-center justify-center bg-ink px-4 py-10">
       <div className="w-full max-w-sm">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/c127-logo-white.png" alt="Commission 127" className="mx-auto mb-8 w-56" />
@@ -60,7 +60,7 @@ export default function LoginPage() {
             <h1 className="font-display text-3xl tracking-wide text-ink">C127 Hub</h1>
             <p className="mt-1 text-sm text-ink-soft">Sign in with your own account to open the Live tool and work with C127&rsquo;s records.</p>
             <label htmlFor="email" className="label mt-5">Email</label>
-            <input id="email" type="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} className="field" autoComplete="username" />
+            <input id="email" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" enterKeyHint="next" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} className="field" autoComplete="username" />
             <label htmlFor="pw" className="label mt-3">Password</label>
             <input id="pw" type="password" value={pw} onChange={(e) => setPw(e.target.value)} className="field" autoComplete="current-password" />
             {error && <p role="alert" className="mt-2 text-sm text-alert">{error}</p>}

@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { Badge, PageHeader, Panel } from '@/components/ui';
+import { PageHeader } from '@/components/live/Header';
+import { Badge, Panel } from '@/components/ui';
 import { churchLabel, core, matchName, norm, type Confidence } from '@/lib/live/match';
 import { useLive } from '@/lib/live/store';
 import { personName, type Church, type Family, type Person } from '@/lib/live/types';

@@ -240,7 +240,7 @@ function RoutingRow({ n, staff, onChange }: { n: NextStep; staff: Staff[]; onCha
           Make follow-ups for this choice
         </label>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid gap-2 sm:grid-cols-2">
         <div className="col-span-2">
           <label htmlFor={`rt-a-${n.key}`} className="label">What to do</label>
           <input id={`rt-a-${n.key}`} className="field" value={action} onChange={(e) => setAction(e.target.value)} onBlur={() => action !== n.action && onChange({ action })} />

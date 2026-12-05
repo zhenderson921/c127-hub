@@ -59,6 +59,8 @@ interface LiveStore extends LiveData {
   error: string | null;
   clearError: () => void;
   signOut: () => Promise<void>;
+  /** Read the whole hub again, to pick up what the rest of the team has changed. False when it could not. */
+  refresh: () => Promise<boolean>;
   // Each action saves to the database first and changes the screen only when the
   // save worked. It returns true on success; on failure the reason is in `error`.
   addChurch: (c: NewChurch) => Promise<string | null>;
@@ -537,6 +539,18 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
         const saved = toFeedback(row);
         setData((d) => ({ ...d, feedback: d.feedback.map((x) => (x.id === id ? saved : x)) }));
         return true;
+      },
+
+      refresh: async () => {
+        const sb = supabaseBrowser();
+        if (!sb) return false;
+        try {
+          setData(await loadLive(sb));
+          return true;
+        } catch {
+          // A missed refresh is not worth a banner: what is on the screen still stands.
+          return false;
+        }
       },
 
       undoBatch: async (batch) => {

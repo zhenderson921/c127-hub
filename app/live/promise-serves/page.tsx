@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { FamilyLink, PersonLink } from '@/components/live/links';
 import { PsPersonHistoryView, PsSwitch } from '@/components/live/PromiseServes';
 import { SortTh, sortRows, type SortState } from '@/components/live/sort';
-import { Badge, Drawer, PageHeader, Pager, Panel } from '@/components/ui';
+import { PageHeader, RowArrow } from '@/components/live/Header';
+import { Sheet } from '@/components/live/Sheet';
+import { Badge, Pager, Panel } from '@/components/ui';
 import { useSticky } from '@/lib/live/sticky';
 import { fetchAllPs, personHistory, psDate, usePsShown, type PsPersonHistory } from '@/lib/live/ps';
 import { supabaseBrowser } from '@/lib/supabase';
@@ -278,21 +280,40 @@ export default function PromiseServesPage() {
 
           {tab === 'People' && (
             <Panel>
-              <div className="flex flex-wrap items-end gap-2 p-4">
-                <input aria-label="Search" className="field max-w-xs" placeholder="Search name, email, city, church" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
-                <select aria-label="Role" className="field max-w-xs" value={label} onChange={(e) => { setLabel(e.target.value); setPage(0); }}>
+              <div className="grid gap-2 p-4 sm:flex sm:flex-wrap sm:items-end">
+                <input aria-label="Search" inputMode="search" className="field sm:max-w-xs" placeholder="Search name, email, city, church" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
+                <select aria-label="Role" className="field sm:max-w-xs" value={label} onChange={(e) => { setLabel(e.target.value); setPage(0); }}>
                   <option value="">Any role</option>
                   {labels.map(([l, n]) => <option key={l} value={l}>{l} ({num(n)})</option>)}
                 </select>
-                <select aria-label="In the hub" className="field max-w-[14rem]" value={inHub} onChange={(e) => { setInHub(e.target.value as '' | 'yes' | 'no' | 'maybe'); setPage(0); }}>
+                <select aria-label="In the hub" className="field sm:max-w-[14rem]" value={inHub} onChange={(e) => { setInHub(e.target.value as '' | 'yes' | 'no' | 'maybe'); setPage(0); }}>
                   <option value="">In the hub or not</option>
                   <option value="yes">Already in the hub ({num(inHubCount)})</option>
                   <option value="no">Not in the hub ({num(rows.length - inHubCount)})</option>
                   <option value="maybe">Maybe the same as another ({num(rows.filter((r) => r.maybe.length).length)})</option>
                 </select>
-                <span className="ml-auto text-sm text-ink-soft">{num(shownRows.length)} shown</span>
+                <span className="text-sm text-ink-soft sm:ml-auto">{num(shownRows.length)} shown</span>
               </div>
-              <div className="overflow-x-auto" data-private>
+              <ul className="divide-y divide-line border-t border-line md:hidden" data-private>
+                {shownRows.slice(at * PAGE, at * PAGE + PAGE).map((r) => (
+                  <li key={r.id}>
+                    <button type="button" className="press flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => setOpen(r)}>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold">
+                          {r.name}
+                          {r.maybe.length > 0 && <span className="ml-1.5"><Badge tone="warn">Same as another?</Badge></span>}
+                        </span>
+                        <span className="block truncate text-sm text-ink-soft">{[r.labels.slice(0, 2).join(', '), r.churches[0]].filter(Boolean).join(' · ') || 'No role or church'}</span>
+                        <span className="block text-xs text-ink-faint">{[psDate(r.since) && `Since ${psDate(r.since)}`, r.teams ? `${r.teams} Care ${r.teams === 1 ? 'Community' : 'Communities'}` : ''].filter(Boolean).join(' · ')}</span>
+                      </span>
+                      {r.personId ? <Badge tone="brand">In the hub</Badge> : <Badge tone="gray">Not yet</Badge>}
+                      <RowArrow />
+                    </button>
+                  </li>
+                ))}
+                {!shownRows.length && <li className="px-4 py-6 text-center text-sm text-ink-soft">Nobody matches.</li>}
+              </ul>
+              <div className="hidden overflow-x-auto md:block" data-private>
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr>
@@ -328,7 +349,16 @@ export default function PromiseServesPage() {
 
           {tab === 'Care Communities' && (
             <Panel>
-              <div className="overflow-x-auto" data-private>
+              <ul className="divide-y divide-line md:hidden" data-private>
+                {teams.map((t) => (
+                  <li key={t.id} className="px-4 py-3">
+                    <p className="font-semibold">{t.familyId ? <FamilyLink id={t.familyId}>{t.name ?? 'Care Community'}</FamilyLink> : (t.name ?? 'Care Community')}</p>
+                    <p className="text-sm text-ink-soft">{[t.stage, t.church, `${t.size} ${t.size === 1 ? 'person' : 'people'}`].filter(Boolean).join(' · ')}</p>
+                    <p className="text-xs text-ink-faint">{[psDate(t.started_on ?? t.created_at) && `Started ${psDate(t.started_on ?? t.created_at)}`, psDate(t.ended_on) && `ended ${psDate(t.ended_on)}`].filter(Boolean).join(', ')}</p>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden overflow-x-auto md:block" data-private>
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr>
@@ -359,7 +389,7 @@ export default function PromiseServesPage() {
         </>
       )}
 
-      <Drawer open={!!open} onClose={() => setOpen(null)} title={open?.name ?? ''}>
+      <Sheet open={!!open} onClose={() => setOpen(null)} title={open?.name ?? ''} tall privateTitle>
         {open && (
           <div className="space-y-4 text-sm" data-private>
             <div className="text-xs text-ink-soft">
@@ -380,7 +410,7 @@ export default function PromiseServesPage() {
                     <li key={m.id} className="rounded border border-amber-200 bg-white p-2">
                       <div>{m.name} <span className="text-xs text-ink-soft">· {m.email || 'no email'}{m.city ? ` · ${m.city}` : ''}</span></div>
                       <div className="text-xs text-ink-soft">{m.labels.slice(0, 4).join(', ')}{m.churches.length ? ` · ${m.churches.slice(0, 2).join(', ')}` : ''}</div>
-                      <div className="mt-1 flex gap-2">
+                      <div className="mt-1 flex flex-wrap gap-2">
                         <button type="button" className="btn-primary py-1 text-xs" disabled={busy} onClick={() => decide([...open.ids, ...m.ids], true)}>Same person</button>
                         <button type="button" className="btn-ghost py-1 text-xs" disabled={busy} onClick={() => decide([...open.ids, ...m.ids], false)}>Different people</button>
                       </div>
@@ -393,7 +423,7 @@ export default function PromiseServesPage() {
             {history ? <PsPersonHistoryView h={history} /> : <p className="text-ink-soft">Loading…</p>}
           </div>
         )}
-      </Drawer>
+      </Sheet>
     </>
   );
 }

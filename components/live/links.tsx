@@ -8,14 +8,18 @@ import Link from 'next/link';
 const cls = 'font-semibold text-brand-deep underline decoration-brand/30 underline-offset-2 hover:decoration-brand';
 const stop = (e: React.MouseEvent) => e.stopPropagation(); // a link inside a clickable row opens only the link
 
-export function PersonLink({ id, children }: { id: string; children: React.ReactNode }) {
-  return <Link href={`/live/people/${id}`} className={cls} onClick={stop}>{children}</Link>;
+// `stretch` makes the whole row the link sits in tappable (the row needs `relative`), for lists on a phone.
+type Props = { id: string; children: React.ReactNode; stretch?: boolean };
+const cx = (stretch?: boolean) => (stretch ? `${cls} stretch-link` : cls);
+
+export function PersonLink({ id, children, stretch }: Props) {
+  return <Link href={`/live/people/${id}`} className={cx(stretch)} onClick={stop}>{children}</Link>;
 }
-export function FamilyLink({ id, children }: { id: string; children: React.ReactNode }) {
-  return <Link href={`/live/families/${id}`} className={cls} onClick={stop}>{children}</Link>;
+export function FamilyLink({ id, children, stretch }: Props) {
+  return <Link href={`/live/families/${id}`} className={cx(stretch)} onClick={stop}>{children}</Link>;
 }
-export function ChurchLink({ id, children }: { id: string; children: React.ReactNode }) {
-  return <Link href={`/live/churches/${id}`} className={cls} onClick={stop}>{children}</Link>;
+export function ChurchLink({ id, children, stretch }: Props) {
+  return <Link href={`/live/churches/${id}`} className={cx(stretch)} onClick={stop}>{children}</Link>;
 }
 
 /** Shown on a record page when the address names something that is not there. */

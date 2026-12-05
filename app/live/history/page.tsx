@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Badge, PageHeader, Panel } from '@/components/ui';
+import { PageHeader } from '@/components/live/Header';
+import { Badge, Panel } from '@/components/ui';
 import { useLive } from '@/lib/live/store';
 import { supabaseBrowser } from '@/lib/supabase';
 import { ago, fmtDateLong, num } from '@/lib/util';
@@ -155,7 +156,7 @@ export default function HistoryPage() {
                     {changesMade.length > 0 && (
                       <ul className="mt-2 space-y-0.5 text-sm">
                         {changesMade.slice(0, 8).map((d) => (
-                          <li key={d.key}><span className="capitalize text-ink-soft">{d.key}:</span> <span className="text-ink-soft line-through">{d.from}</span> → <span className="font-medium">{d.to}</span></li>
+                          <li key={d.key} className="[overflow-wrap:anywhere]"><span className="capitalize text-ink-soft">{d.key}:</span> <span className="text-ink-soft line-through">{d.from}</span> → <span className="font-medium">{d.to}</span></li>
                         ))}
                       </ul>
                     )}
@@ -177,7 +178,7 @@ export default function HistoryPage() {
                     )}
                   </div>
                   {profile.isAdmin && !done && (
-                    <button className="btn-ghost shrink-0" disabled={busy !== null} onClick={() => undo(c)}>{busy === c.batch ? 'Putting it back…' : 'Put this back'}</button>
+                    <button className="btn-ghost shrink-0 max-sm:w-full" disabled={busy !== null} onClick={() => undo(c)}>{busy === c.batch ? 'Putting it back…' : 'Put this back'}</button>
                   )}
                 </div>
               </li>

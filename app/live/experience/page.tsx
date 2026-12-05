@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { Board } from '@/components/live/Board';
 import { DateFilter, fitsAll, type DateConditions } from '@/components/live/DateFilter';
@@ -11,7 +12,10 @@ import { ChurchSelect } from '@/components/live/fields';
 import { ChurchLink, PersonLink } from '@/components/live/links';
 import { MultiFilter, type MatchMode } from '@/components/live/MultiFilter';
 import { SortTh, ViewSwitch, sortRows, type SortState } from '@/components/live/sort';
-import { Badge, Drawer, PageHeader, Pager, Panel } from '@/components/ui';
+import { FilterBar, SelectFilter, SortChip, ToggleFilter } from '@/components/live/filters';
+import { Count, Initials, PageHeader, RowArrow } from '@/components/live/Header';
+import { Sheet } from '@/components/live/Sheet';
+import { Badge, Pager, Panel } from '@/components/ui';
 import { BOARD_COLUMNS, buildGuests, columnStage, guestStage, isOpen, ms, reminderDue, stageName, tracksMatch, type Guest, type Task } from '@/lib/live/guests';
 import { churchLabel } from '@/lib/live/match';
 import { useSticky } from '@/lib/live/sticky';
@@ -46,14 +50,14 @@ export default function ExperiencePage() {
     <>
       <PageHeader title="Experience follow-up" sub="Everyone who told us their next step after the Vulnerable Child Experience, one card per guest, and one email that covers everything they ticked." />
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-wrap gap-2" role="tablist">
+        <div className="no-scrollbar -mx-4 flex max-w-[100vw] gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0 lg:flex-wrap" role="tablist">
           {TABS.map((t) => (
-            <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`rounded-md border px-3 py-1.5 text-sm font-semibold ${tab === t ? 'border-brand bg-brand text-white' : 'border-line bg-white text-ink hover:border-brand'}`}>
+            <button key={t} role="tab" aria-selected={tab === t} onClick={(e) => { setTab(t); e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }} className={`h-10 shrink-0 whitespace-nowrap rounded-full border px-4 text-sm font-semibold active:scale-[0.97] lg:h-auto lg:rounded-md lg:px-3 lg:py-1.5 ${tab === t ? 'border-brand bg-brand text-white' : 'border-line bg-white text-ink hover:border-brand'}`}>
               {t}
             </button>
           ))}
         </div>
-        <div className="text-sm text-ink-soft">
+        <div className="text-xs text-ink-soft lg:text-sm">
           <span className="num font-semibold text-warn">{num(waiting)}</span> guests waiting for a first touch · <span className="num font-semibold text-ink">{num(moving)}</span> in conversation · <span className="num font-semibold text-ink">{num(live.responses.length)}</span> answers in all
         </div>
       </div>
@@ -152,41 +156,46 @@ function FollowUps({ guests }: { guests: Guest[] }) {
   return (
     <>
       <Panel>
-        <div className="flex flex-wrap items-end gap-3 border-b border-line p-4">
+        <FilterBar
+          className="flex flex-wrap items-end gap-3 border-b border-line p-4"
+          search={
+            <div className="order-5 min-w-[10rem] flex-1">
+              <label htmlFor="fu-q" className="label">Search</label>
+              <input id="fu-q" className="field" placeholder="Guest or church" value={q} onChange={(e) => reset(() => setQ(e.target.value))} />
+            </div>
+          }
+        >
+          <div className="order-first shrink-0 lg:order-last"><ViewSwitch view={view} onChange={setView} /></div>
+          {view === 'table' && <SortChip options={[{ col: 'visited', label: 'Date answered' }, { col: 'guest', label: 'Guest' }, { col: 'stage', label: 'Stage' }, { col: 'church', label: 'Church' }, { col: 'owner', label: 'Who it is with' }]} sort={sort} onSort={setSort} />}
           <MultiFilter id="fu-whose" label="Whose" options={whoseOptions} value={whose} onChange={(v) => reset(() => setWhose(v))} allLabel="Everyone’s" />
           <MultiFilter id="fu-track" label="Next step" options={trackList.map((t) => ({ value: t, label: t, count: base.filter(({ g }) => g.tracks.includes(t)).length }))} value={tracks} onChange={(v) => reset(() => setTracks(v))} mode={mode} onMode={(m) => reset(() => setMode(m))} />
           {view === 'table' && <MultiFilter id="fu-stage" label="Stage" options={BOARD_COLUMNS.map((s) => ({ value: s, label: s }))} value={stages} onChange={(v) => reset(() => setStages(v))} allLabel="All stages" />}
-          <div>
-            <label htmlFor="fu-age" className="label">Guests</label>
-            <select id="fu-age" className="field" value={age} onChange={(e) => reset(() => setAge(e.target.value as typeof age))}>
-              <option value="all">All</option>
-              <option value="recent">Recent</option>
-              <option value="catch-up">Catch-up (older)</option>
-            </select>
-          </div>
-          <div className="min-w-[10rem] flex-1">
-            <label htmlFor="fu-q" className="label">Search</label>
-            <input id="fu-q" className="field" placeholder="Guest or church" value={q} onChange={(e) => reset(() => setQ(e.target.value))} />
-          </div>
-          <DateFilter fields={[{ key: 'answered', label: 'Answered My Next Steps' }]} value={dates} onChange={(v) => reset(() => setDates(v))} />
-          <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" checked={remindersOnly} onChange={(e) => reset(() => setRemindersOnly(e.target.checked))} />Reminders due</label>
-          <ViewSwitch view={view} onChange={setView} />
-        </div>
+          <SelectFilter id="fu-age" label="Guests" value={age} off="all" onChange={(v) => reset(() => setAge(v as typeof age))} options={[{ value: 'all', label: 'All' }, { value: 'recent', label: 'Recent' }, { value: 'catch-up', label: 'Catch-up (older)' }]} />
+          <div className="order-6 shrink-0"><DateFilter fields={[{ key: 'answered', label: 'Answered My Next Steps' }]} value={dates} onChange={(v) => reset(() => setDates(v))} /></div>
+          <div className="order-7 shrink-0"><ToggleFilter label="Reminders due" on={remindersOnly} onChange={(v) => reset(() => setRemindersOnly(v))} /></div>
+        </FilterBar>
 
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-line px-4 py-2 text-xs" aria-label="What guests ticked">
+        {catchUpQueue.length > 0 && (
+          <div className="border-b border-line p-3 lg:hidden">
+            <button className="btn-primary w-full rounded-xl" onClick={startCatchUp}>
+              Work through the catch-up emails <span className="num">({catchUpQueue.length})</span>
+            </button>
+          </div>
+        )}
+        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto whitespace-nowrap border-b border-line px-4 py-2 text-xs lg:flex-wrap lg:whitespace-normal" aria-label="What guests ticked">
           {catchUpQueue.length > 0 && (
-            <button className="order-last ml-auto rounded-full bg-brand px-3 py-1 font-semibold text-white hover:bg-brand-dark" onClick={startCatchUp} title="Opens the first older guest nobody has started. Log each one to open the next.">
+            <button className="order-last ml-auto hidden rounded-full bg-brand px-3 py-1 font-semibold text-white hover:bg-brand-dark lg:block" onClick={startCatchUp} title="Opens the first older guest nobody has started. Log each one to open the next.">
               Work through the catch-up emails <span className="num">({catchUpQueue.length})</span>
             </button>
           )}
           <span className="text-ink-soft">Ticked:</span>
           {counts.map((c) => (
-            <span key={c.t} className="inline-flex overflow-hidden rounded-full border border-line">
-              <button className={`px-2 py-0.5 font-semibold hover:bg-brand-light ${tracks.length === 1 && tracks[0] === c.t && mode === 'any' ? 'bg-brand-light' : ''}`} onClick={() => reset(() => { setTracks([c.t]); setMode('any'); })}>
+            <span key={c.t} className="inline-flex shrink-0 overflow-hidden rounded-full border border-line">
+              <button className={`px-2.5 py-1.5 font-semibold hover:bg-brand-light lg:px-2 lg:py-0.5 ${tracks.length === 1 && tracks[0] === c.t && mode === 'any' ? 'bg-brand-light' : ''}`} onClick={() => reset(() => { setTracks([c.t]); setMode('any'); })}>
                 {c.t} <span className="num">{c.any}</span>
               </button>
               {c.only !== c.any && (
-                <button className={`border-l border-line px-2 py-0.5 text-ink-soft hover:bg-brand-light ${tracks.length === 1 && tracks[0] === c.t && mode === 'only' ? 'bg-brand-light' : ''}`} onClick={() => reset(() => { setTracks([c.t]); setMode('only'); })}>
+                <button className={`border-l border-line px-2.5 py-1.5 text-ink-soft hover:bg-brand-light lg:px-2 lg:py-0.5 ${tracks.length === 1 && tracks[0] === c.t && mode === 'only' ? 'bg-brand-light' : ''}`} onClick={() => reset(() => { setTracks([c.t]); setMode('only'); })}>
                   only <span className="num">{c.only}</span>
                 </button>
               )}
@@ -197,8 +206,37 @@ function FollowUps({ guests }: { guests: Guest[] }) {
 
         {view === 'table' ? (
           <>
-            <div className="px-4 py-2 text-xs text-ink-soft"><span className="num font-semibold text-ink">{num(rows.length)}</span> {rows.length === 1 ? 'guest' : 'guests'}</div>
-            <div className="overflow-x-auto">
+            <Count n={rows.length} one="guest" many="guests" />
+            {/* Phones: one row per guest; tapping it opens the guest and their email. */}
+            <ul className="divide-y divide-line border-t border-line md:hidden" data-private>
+              {rows.slice(page * PER, page * PER + PER).map(({ g, mine }) => {
+                const st = guestStage(mine);
+                return (
+                  <li key={g.key}>
+                    <button className="press flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => setOpenKey(g.key)}>
+                      <Initials name={g.name} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-baseline justify-between gap-3">
+                          <span className="truncate text-[15px] font-semibold">{g.name}</span>
+                          <span className={`shrink-0 text-xs ${st === 'To do' && daysSince(g.answered) > 7 ? 'font-semibold text-warn' : 'text-ink-soft'}`}>{fmtDateLong(g.answered)}</span>
+                        </span>
+                        <span className="block truncate text-xs text-ink-soft">{[g.churchText || 'No church given', owners(mine)].filter(Boolean).join(' · ')}</span>
+                        <span className="mt-1.5 flex flex-wrap gap-1">
+                          <Badge tone={stageTone(st)}>{stageName(st)}</Badge>
+                          {reminderDue(mine) && <Badge tone="warn">Reminder</Badge>}
+                          {g.tracks.map((t) => <Badge key={t} tone={trackTone(t)}>{t}</Badge>)}
+                          {g.catchUp && <Badge tone="gray">Catch-up</Badge>}
+                          {isReturning(g) && <Badge tone="brand">Known</Badge>}
+                        </span>
+                      </span>
+                      <RowArrow />
+                    </button>
+                  </li>
+                );
+              })}
+              {rows.length === 0 && <li className="px-4 py-10 text-center text-sm text-ink-soft">{guests.length === 0 ? 'No follow-ups yet. They appear as soon as a guest’s answers come in.' : 'Nothing matches those choices.'}</li>}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full">
                 <thead className="border-y border-line bg-paper">
                   <tr>
@@ -232,7 +270,7 @@ function FollowUps({ guests }: { guests: Guest[] }) {
           </>
         ) : (
           <div className="p-4">
-            <p className="mb-3 text-xs text-ink-soft">One card per guest. Drag a card to move their follow-ups to another stage, or click it for the guest and their email.</p>
+            <p className="mb-3 hidden text-xs text-ink-soft lg:block">One card per guest. Drag a card to move their follow-ups to another stage, or click it for the guest and their email.</p>
             <Board
               columns={BOARD_COLUMNS}
               items={boardRows}
@@ -254,9 +292,9 @@ function FollowUps({ guests }: { guests: Guest[] }) {
         )}
       </Panel>
 
-      <Drawer open={!!open} onClose={() => setOpenKey(null)} title={open ? open.name : ''}>
+      <Sheet tall privateTitle open={!!open} onClose={() => setOpenKey(null)} title={open ? open.name : ''}>
         {open && <GuestDetail key={open.key} guest={open} onNext={() => nextAfter(open.key)} />}
-      </Drawer>
+      </Sheet>
     </>
   );
 }
@@ -289,16 +327,45 @@ function Answers() {
   return (
     <>
       <Panel>
-        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line p-4">
-          <div className="min-w-[14rem] flex-1">
-            <label htmlFor="an-q" className="label">Search</label>
-            <input id="an-q" className="field max-w-md" placeholder="Guest or church" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
-          </div>
+        <FilterBar
+          className="flex flex-wrap items-end justify-between gap-3 border-b border-line p-4"
+          search={
+            <div className="min-w-[14rem] flex-1">
+              <label htmlFor="an-q" className="label">Search</label>
+              <input id="an-q" className="field lg:max-w-md" placeholder="Guest or church" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
+            </div>
+          }
+        >
+          <SortChip options={[{ col: 'date', label: 'Date answered' }, { col: 'guest', label: 'Guest' }, { col: 'church', label: 'Church' }]} sort={sort} onSort={setSort} />
           <DateFilter fields={[{ key: 'answered', label: 'Answered My Next Steps' }]} value={dates} onChange={(v) => { setDates(v); setPage(0); }} />
-          <button className="btn-primary" onClick={() => setAdding(true)}>Add an answer by hand</button>
-        </div>
-        <div className="px-4 py-2 text-xs text-ink-soft"><span className="num font-semibold text-ink">{num(rows.length)}</span> {rows.length === 1 ? 'answer' : 'answers'}</div>
-        <div className="overflow-x-auto">
+          <button className="btn-primary shrink-0 whitespace-nowrap rounded-full lg:rounded-md" onClick={() => setAdding(true)}>Add an answer by hand</button>
+        </FilterBar>
+        <Count n={rows.length} one="answer" many="answers" />
+        <ul className="divide-y divide-line border-t border-line md:hidden" data-private>
+          {rows.slice(page * PER, page * PER + PER).map((r) => {
+            const tracksOf = [...new Set(r.nextSteps.map((k) => trackOf.get(k)).filter((t): t is Track => !!t))];
+            const inner = (
+              <>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="truncate text-[15px] font-semibold">{name(r)}</span>
+                    <span className="shrink-0 text-xs text-ink-soft">{fmtDateLong(ms(r.submittedAt))}</span>
+                  </span>
+                  <span className="block truncate text-xs text-ink-soft">{churchOf(r) || 'No church given'}{r.likelyToInvite ? ` · would invite others ${r.likelyToInvite} of 5` : ''}</span>
+                  <span className="mt-1.5 flex flex-wrap gap-1">{tracksOf.map((t) => <Badge key={t} tone={trackTone(t)}>{t}</Badge>)}</span>
+                </span>
+                {r.personId && <RowArrow />}
+              </>
+            );
+            return (
+              <li key={r.id}>
+                {r.personId ? <Link href={`/live/people/${r.personId}`} className="press flex items-center gap-3 px-4 py-3">{inner}</Link> : <div className="flex items-center gap-3 px-4 py-3">{inner}</div>}
+              </li>
+            );
+          })}
+          {rows.length === 0 && <li className="px-4 py-10 text-center text-sm text-ink-soft">{responses.length === 0 ? 'No answers yet.' : 'Nothing matches that search.'}</li>}
+        </ul>
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full">
             <thead className="border-y border-line bg-paper">
               <tr>
@@ -325,9 +392,9 @@ function Answers() {
         </div>
         <Pager page={page} pages={Math.ceil(rows.length / PER)} onPage={setPage} />
       </Panel>
-      <Drawer open={adding} onClose={() => setAdding(false)} title="Add an answer by hand">
+      <Sheet tall open={adding} onClose={() => setAdding(false)} title="Add an answer by hand">
         {adding && <AddAnswer onDone={() => setAdding(false)} />}
-      </Drawer>
+      </Sheet>
     </>
   );
 }

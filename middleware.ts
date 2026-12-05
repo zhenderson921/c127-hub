@@ -77,5 +77,6 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.png|brand/).*)'],
+  // The home-screen icons and manifest are fetched by the phone itself, before anyone has signed in.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|manifest.webmanifest|icons/|brand/).*)'],
 };

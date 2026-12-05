@@ -5,8 +5,12 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { Feature, MultiPolygon, Polygon } from 'geojson';
 import { HubMap, type MapPoint, type ZipBubble } from '@/components/live/HubMap';
-import { PageHeader, Panel } from '@/components/ui';
+import { PageHeader } from '@/components/live/Header';
+import { IconLayers } from '@/components/live/icons';
+import { Sheet } from '@/components/live/Sheet';
+import { Panel } from '@/components/ui';
 import { addressOf, driveArea, geocode, geocodeMany, inArea, inParallel, miles, MAPBOX_TOKEN, type LngLat } from '@/lib/live/geo';
+import { useIsMobile } from '@/lib/live/mobile';
 import { useSticky } from '@/lib/live/sticky';
 import { useLive } from '@/lib/live/store';
 import { personName } from '@/lib/live/types';
@@ -53,6 +57,9 @@ function MapView() {
   const [centerLabel, setCenterLabel] = useState('');
   const [area, setArea] = useState<Feature<Polygon | MultiPolygon> | null>(null);
   const [picking, setPicking] = useState(false);
+  // On a phone the layers and drive-time choices are a sheet, so the map gets the screen.
+  const mobile = useIsMobile();
+  const [options, setOptions] = useState(false);
   const [search, setSearch] = useState('');
   const [zip, setZip] = useState<string | null>(null);
   const [busy, setBusy] = useState('');
@@ -189,6 +196,7 @@ function MapView() {
     if (hit) {
       setCenter([hit.lng!, hit.lat!]);
       setCenterLabel(hit.name);
+      setOptions(false);
       return;
     }
     setBusy('Finding that address…');
@@ -197,6 +205,7 @@ function MapView() {
       if (at) {
         setCenter(at);
         setCenterLabel(q);
+        setOptions(false);
       } else setNote('No address found for that. Try a street and city, or a zip code.');
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'The address lookup failed.');
@@ -208,12 +217,8 @@ function MapView() {
   const inZip = zip ? visible.filter((e) => e.zip.startsWith(zip)).map((e) => ({ e, mi: center && e.lat !== null ? miles(center, [e.lng!, e.lat!]) : null })) : null;
   const list = inZip ?? inside;
 
-  return (
-    <>
-      <PageHeader title="Map" sub="Churches, families, advocates, volunteers and guests by address. Pick a starting point to see who is within a drive time, or show zip codes and click one to list everyone there." />
-      <div className="grid gap-4 xl:grid-cols-[18rem_minmax(0,1fr)_20rem]">
-        <Panel title="Show">
-          <div className="space-y-4 p-4 text-sm">
+  const controls = (
+          <div className="space-y-4 text-sm lg:p-4">
             <fieldset className="space-y-1.5">
               <legend className="label">Layers</legend>
               {KINDS.map((k) => {
@@ -240,7 +245,7 @@ function MapView() {
               <datalist id="map-names">{entries.filter((e) => e.lat !== null).slice(0, 2000).map((e) => <option key={`${e.kind}${e.id}`} value={e.name} />)}</datalist>
               <div className="flex gap-2">
                 <button type="submit" className="btn-ghost flex-1">Go</button>
-                <button type="button" className={`btn-ghost flex-1 ${picking ? 'border-brand text-brand-dark' : ''}`} onClick={() => setPicking(!picking)}>{picking ? 'Click the map…' : 'Pick on map'}</button>
+                <button type="button" className={`btn-ghost flex-1 ${picking ? 'border-brand text-brand-dark' : ''}`} onClick={() => { setPicking(!picking); setOptions(false); }}>{picking ? (mobile ? 'Tap the map…' : 'Click the map…') : 'Pick on map'}</button>
               </div>
               <div>
                 <label htmlFor="map-min" className="label">Within</label>
@@ -266,9 +271,26 @@ function MapView() {
             </div>
             {(busy || note) && <p className="text-xs font-semibold text-ink" role="status">{busy || note}</p>}
           </div>
-        </Panel>
+  );
 
-        <div className="h-[34rem] xl:h-[calc(100vh-12rem)]">
+  return (
+    <>
+      <PageHeader title="Map" sub="Churches, families, advocates, volunteers and guests by address. Pick a starting point to see who is within a drive time, or show zip codes and click one to list everyone there." />
+      <div className="grid gap-4 xl:grid-cols-[18rem_minmax(0,1fr)_20rem]">
+        {mobile ? (
+          <>
+            <div className="flex items-center gap-2">
+              <button className="btn-ghost flex-1 rounded-xl" onClick={() => setOptions(true)}><IconLayers className="h-5 w-5" />Layers and drive time</button>
+              {picking && <span className="text-sm font-semibold text-brand-dark" role="status">Tap the map…</span>}
+            </div>
+            {(busy || note) && <p className="text-xs font-semibold text-ink" role="status">{busy || note}</p>}
+            <Sheet open={options} onClose={() => setOptions(false)} title="Map options" footer={<button className="btn-primary w-full" onClick={() => setOptions(false)}>Show the map</button>}>{controls}</Sheet>
+          </>
+        ) : (
+          <Panel title="Show">{controls}</Panel>
+        )}
+
+        <div className="h-[56dvh] min-h-[24rem] lg:h-[34rem] xl:h-[calc(100vh-12rem)]">
           <HubMap
             points={points}
             area={area}
@@ -300,13 +322,13 @@ function MapView() {
         >
           {list ? (
             list.length ? (
-              <ul className="max-h-[calc(100vh-14rem)] divide-y divide-line overflow-y-auto" data-private>
+              <ul className="divide-y divide-line lg:max-h-[calc(100vh-14rem)] lg:overflow-y-auto" data-private>
                 {KINDS.filter((k) => list.some((x) => x.e.kind === k.key)).map((k) => (
                   <li key={k.key} className="px-4 py-2">
                     <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-ink-soft"><span className="h-2.5 w-2.5 rounded-full" style={{ background: k.color }} />{k.key} · {list.filter((x) => x.e.kind === k.key).length}</div>
                     <ul className="space-y-0.5">
                       {list.filter((x) => x.e.kind === k.key).map(({ e, mi }) => (
-                        <li key={e.id} className="flex justify-between gap-2 text-sm">
+                        <li key={e.id} className="flex justify-between gap-2 py-1.5 text-sm lg:py-0">
                           <Link href={e.href} className="truncate font-semibold text-brand-deep underline decoration-brand/30 underline-offset-2">{e.name}</Link>
                           {mi !== null && <span className="num shrink-0 text-xs text-ink-soft">{mi.toFixed(1)} mi</span>}
                         </li>
@@ -321,7 +343,7 @@ function MapView() {
           ) : (
             <div className="space-y-2 p-4 text-sm text-ink-soft">
               <p>{placed.length} on the map with these layers{zipList.length ? ' and zip codes' : ''}.</p>
-              <p>Click a dot, type an address, or pick a spot to list everyone within a drive time. Turn on zip code bubbles and click one to list everyone in that zip.</p>
+              <p>{mobile ? 'Tap a dot, or open “Layers and drive time” to type an address or pick a spot and list everyone within a drive time. Turn on zip code bubbles and tap one to list everyone in that zip.' : 'Click a dot, type an address, or pick a spot to list everyone within a drive time. Turn on zip code bubbles and click one to list everyone in that zip.'}</p>
             </div>
           )}
         </Panel>

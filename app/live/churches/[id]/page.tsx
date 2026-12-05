@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { ContactLog, lastContact } from '@/components/live/ContactLog';
 import { PsChurchPanel } from '@/components/live/PromiseServes';
 import { FamilyLink, NotFound, PersonLink } from '@/components/live/links';
+import { QuickActions } from '@/components/live/QuickActions';
 import { Badge, Panel, Row } from '@/components/ui';
 import { useLive } from '@/lib/live/store';
 import { CHURCH_ROLES, CHURCH_STATUSES, SERVING_STATUSES, careLabel, personName, type Church, type ChurchRole, type ChurchStatus } from '@/lib/live/types';
@@ -35,6 +36,9 @@ function ChurchRecord({ church }: { church: Church }) {
   const withRole = new Set(team.map((t) => t.r.personId));
   const attenders = people.filter((p) => p.homeChurchId === church.id && !withRole.has(p.id)).sort((a, b) => personName(a).localeCompare(personName(b)));
 
+  // Who the phone's Call, Text and Email buttons reach: the first advocate, point person or pastor with a phone or email.
+  const lead = team.find((t) => t.r.status === 'Active' && t.p && (t.p.phone || t.p.email))?.p;
+
   const [nextStep, setNextStep] = useState(church.nextStep);
   const [activities, setActivities] = useState(church.famActivities.join(', '));
   const [notes, setNotes] = useState(church.notes);
@@ -60,25 +64,26 @@ function ChurchRecord({ church }: { church: Church }) {
     <>
       <div className="mb-5">
         <div className="text-xs font-semibold uppercase tracking-widest text-ink-soft">Church</div>
-        <h1 className="font-display text-4xl leading-none tracking-wide text-ink">{church.name}{church.campus && <span className="text-ink-soft"> · {church.campus}</span>}</h1>
+        <h1 className="break-words font-display text-4xl leading-none tracking-wide text-ink">{church.name}{church.campus && <span className="text-ink-soft"> · {church.campus}</span>}</h1>
         <div className="mt-2 flex flex-wrap gap-2">
           <Badge tone={statusTone(church.status)}>{church.status}</Badge>
           {church.famActivities.map((a) => <Badge key={a} tone="brand">{a}</Badge>)}
         </div>
+        <QuickActions phone={lead?.phone} email={lead?.email} who={lead?.firstName} address={address} website={site || undefined} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
-          <Panel title={`People at this church (${team.length})`} action={!addingPerson && <button className="btn-ghost py-1" onClick={() => setAddingPerson(true)}>Add a person</button>}>
+        {/* On a phone both columns dissolve into one, so the people to call, the details at a glance and the contact log come first. */}
+        <div className="max-lg:contents lg:col-span-2 lg:space-y-4">
+          <Panel className="max-lg:order-1" title={`People at this church (${team.length})`} action={!addingPerson && <button className="btn-ghost py-1" onClick={() => setAddingPerson(true)}>Add a person</button>}>
             {team.length === 0 && !addingPerson && <p className="p-4 text-sm text-ink-soft">No advocates, pastors or staff recorded yet.</p>}
             <ul className="divide-y divide-line">
               {team.map(({ r, p }) => (
                 <li key={r.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
                   <span><PersonLink id={r.personId}>{personName(p) || 'Unnamed'}</PersonLink> <span className="text-ink-soft">· {r.role}{r.title ? `, ${r.title}` : ''}{r.status !== 'Active' ? ` · ${r.status}` : ''}</span></span>
-                  <span className="text-ink-soft">
-                    {p?.phone && <a className="underline" href={`tel:${p.phone}`}>{p.phone}</a>}
-                    {p?.phone && p?.email && ' · '}
-                    {p?.email && <a className="underline" href={`mailto:${p.email}`}>{p.email}</a>}
+                  <span className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-ink-soft">
+                    {p?.phone && <a className="py-1 underline lg:py-0" href={`tel:${p.phone}`}>{p.phone}</a>}
+                    {p?.email && <a className="min-w-0 break-all py-1 underline lg:py-0" href={`mailto:${p.email}`}>{p.email}</a>}
                   </span>
                 </li>
               ))}
@@ -104,7 +109,7 @@ function ChurchRecord({ church }: { church: Church }) {
             )}
           </Panel>
 
-          <Panel title={`Families served (${served.length})`}>
+          <Panel className="max-lg:order-4" title={`Families served (${served.length})`}>
             {served.length === 0 ? (
               <p className="p-4 text-sm text-ink-soft">This church is not serving a family yet.</p>
             ) : (
@@ -120,7 +125,7 @@ function ChurchRecord({ church }: { church: Church }) {
           </Panel>
 
           {(attending.length > 0 || attenders.length > 0) && (
-            <Panel title="Who attends here">
+            <Panel title="Who attends here" className="max-lg:order-5">
               <ul className="divide-y divide-line">
                 {attending.map((f) => (
                   <li key={f.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
@@ -137,16 +142,16 @@ function ChurchRecord({ church }: { church: Church }) {
             </Panel>
           )}
 
-          <Panel title="Notes">
+          <Panel title="Notes" className="max-lg:order-6">
             <div className="p-4">
               <textarea aria-label="Notes" className="field" rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== church.notes && updateChurch(church.id, { notes })} />
-              <p className="mt-1 text-xs text-ink-soft">Notes, next step and activities save when you click away.</p>
+              <p className="mt-1 text-xs text-ink-soft">Notes, next step and activities save when you click or tap away.</p>
             </div>
           </Panel>
         </div>
 
-        <div className="space-y-4">
-          <Panel title="At a glance">
+        <div className="max-lg:contents lg:space-y-4">
+          <Panel title="At a glance" className="max-lg:order-2">
             <div className="px-4 py-2">
               <Row label="Address">{address || 'Not recorded'}</Row>
               {church.county && <Row label="County">{church.county}</Row>}
@@ -200,10 +205,10 @@ function ChurchRecord({ church }: { church: Church }) {
               </div>
             </div>
           </Panel>
-          <Panel>
+          <Panel className="max-lg:order-3">
             <div className="px-4 pb-4 [&>div]:mt-4"><ContactLog about={{ churchId: church.id }} entries={log} /></div>
           </Panel>
-          <PsChurchPanel churchId={church.id} />
+          <div className="empty:hidden max-lg:order-7"><PsChurchPanel churchId={church.id} /></div>
         </div>
       </div>
     </>

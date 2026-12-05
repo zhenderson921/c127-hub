@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { lastContact } from '@/components/live/ContactLog';
@@ -7,7 +8,10 @@ import { DateFilter, fitsAll, toMs, type DateConditions } from '@/components/liv
 import { Board } from '@/components/live/Board';
 import { ChurchLink } from '@/components/live/links';
 import { SortTh, ViewSwitch, sortRows, type SortState } from '@/components/live/sort';
-import { Badge, Drawer, PageHeader, Panel } from '@/components/ui';
+import { FilterBar, SelectFilter, SortChip } from '@/components/live/filters';
+import { PageHeader, RowArrow } from '@/components/live/Header';
+import { Sheet } from '@/components/live/Sheet';
+import { Badge, Panel } from '@/components/ui';
 import { useSticky } from '@/lib/live/sticky';
 import { useLive } from '@/lib/live/store';
 import { CHURCH_STATUSES, SERVING_STATUSES, type ChurchStatus } from '@/lib/live/types';
@@ -73,9 +77,9 @@ export default function LiveChurchesPage() {
         <button className="btn-primary" onClick={() => setAdding(true)}>Add a church</button>
       </PageHeader>
 
-      <div className="mb-4 grid grid-cols-3 gap-2 lg:grid-cols-9">
+      <div className="no-scrollbar -mx-4 mb-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0 md:grid md:grid-cols-3 lg:grid-cols-9">
         {CHURCH_STATUSES.map((s) => (
-          <button key={s} onClick={() => setStatus(status === s ? 'All' : s)} aria-pressed={status === s} className={`rounded-lg border px-3 py-2 text-left ${status === s ? 'border-brand bg-brand-light' : 'border-line bg-white hover:border-brand'}`}>
+          <button key={s} onClick={() => setStatus(status === s ? 'All' : s)} aria-pressed={status === s} className={`w-[6.75rem] shrink-0 rounded-xl border px-3 py-2 text-left active:scale-[0.97] md:w-auto md:rounded-lg ${status === s ? 'border-brand bg-brand-light' : 'border-line bg-white hover:border-brand'}`}>
             <div className="num font-display text-3xl leading-none">{churches.filter((c) => c.status === s).length}</div>
             <div className="mt-1 text-xs font-semibold leading-tight text-ink-soft">{s}</div>
           </button>
@@ -83,20 +87,18 @@ export default function LiveChurchesPage() {
       </div>
 
       <Panel>
-        <div className="grid items-end gap-3 border-b border-line p-4 sm:grid-cols-[1fr_1fr_auto]">
-          <div>
-            <label htmlFor="lc-q" className="label">Search</label>
-            <input id="lc-q" className="field" placeholder="Church, campus or city" value={q} onChange={(e) => setQ(e.target.value)} />
-          </div>
-          <div>
-            <label htmlFor="lc-coach" className="label">FAM coach</label>
-            <select id="lc-coach" className="field" value={coach} onChange={(e) => setCoach(e.target.value)}>
-              <option value="All">All coaches</option>
-              {staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              <option value="none">No coach yet</option>
-            </select>
-          </div>
-          <div className="flex items-end gap-2">
+        <FilterBar
+          className="grid items-end gap-3 border-b border-line p-4 sm:grid-cols-[1fr_1fr_auto]"
+          search={
+            <div>
+              <label htmlFor="lc-q" className="label">Search</label>
+              <input id="lc-q" className="field" placeholder="Church, campus or city" value={q} onChange={(e) => setQ(e.target.value)} />
+            </div>
+          }
+        >
+          {view === 'table' && <SortChip options={[{ col: 'church', label: 'Church name' }, { col: 'status', label: 'Status' }, { col: 'next', label: 'Next contact' }, { col: 'last', label: 'Last connected' }, { col: 'families', label: 'Families served' }, { col: 'coach', label: 'FAM coach' }]} sort={sort} onSort={setSort} />}
+          <SelectFilter id="lc-coach" label="FAM coach" value={coach} off="All" onChange={setCoach} options={[{ value: 'All', label: 'All coaches' }, ...staff.map((s) => ({ value: s.id, label: s.name })), { value: 'none', label: 'No coach yet' }]} />
+          <div className="flex shrink-0 items-end gap-2">
             <DateFilter
               fields={[{ key: 'connected', label: 'Last connected' }, { key: 'next', label: 'Next contact', kind: 'ahead' }, { key: 'started', label: 'FAM start date' }, { key: 'agreement', label: 'Agreement signed' }, { key: 'added', label: 'Added to the hub' }]}
               value={dates}
@@ -104,10 +106,10 @@ export default function LiveChurchesPage() {
             />
             <ViewSwitch view={view} onChange={setView} />
           </div>
-        </div>
+        </FilterBar>
         {view === 'board' ? (
           <div className="p-4">
-            <p className="mb-3 text-xs text-ink-soft">Drag a church to another column to change its status, or click its name to open it.</p>
+            <p className="mb-3 hidden text-xs text-ink-soft lg:block">Drag a church to another column to change its status, or click its name to open it.</p>
             <Board
               columns={CHURCH_STATUSES}
               items={sortRows(scoped, (c) => `${c.name} ${c.campus}`, 1)}
@@ -125,7 +127,33 @@ export default function LiveChurchesPage() {
             />
           </div>
         ) : (
-        <div className="overflow-x-auto">
+        <>
+        {/* Phones: one row per church; the whole row opens it. */}
+        <ul className="divide-y divide-line md:hidden" data-private>
+          {rows.map((c) => {
+            const lc = lastContact(contactBy[c.id] ?? []);
+            const stale = !QUIET.includes(c.status) && (lc.reached === null || daysSince(lc.reached) >= 28);
+            const counts = [famCount[c.id] ? `${famCount[c.id]} ${famCount[c.id] === 1 ? 'family' : 'families'}` : '', advocateCount[c.id] ? `${advocateCount[c.id]} ${advocateCount[c.id] === 1 ? 'advocate' : 'advocates'}` : ''].filter(Boolean).join(' · ');
+            return (
+              <li key={c.id}>
+                <Link href={`/live/churches/${c.id}`} className="press flex items-center gap-3 px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[15px] font-semibold">{c.name}{c.campus && <span className="font-normal text-ink-soft"> · {c.campus}</span>}</div>
+                    <div className="truncate text-xs text-ink-soft">{[c.city, c.coachId ? staffName[c.coachId] : 'No coach yet', counts].filter(Boolean).join(' · ')}</div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <Badge tone={statusTone(c.status)}>{c.status}</Badge>
+                      {c.nextContactOn && <span className={`text-xs ${overdue(c.nextContactOn) ? 'font-semibold text-warn' : 'text-ink-soft'}`}>Next contact {day(c.nextContactOn)}</span>}
+                      {!c.nextContactOn && <span className={`text-xs ${stale ? 'font-semibold text-warn' : 'text-ink-soft'}`}>{lc.reached ? `Connected ${ago(lc.reached)}` : 'Never connected'}</span>}
+                    </div>
+                  </div>
+                  <RowArrow />
+                </Link>
+              </li>
+            );
+          })}
+          {rows.length === 0 && <li className="px-4 py-10 text-center text-sm text-ink-soft">{churches.length === 0 ? 'No churches yet. Add the first one.' : 'No churches match those filters.'}</li>}
+        </ul>
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full">
             <thead className="border-b border-line bg-paper">
               <tr>
@@ -162,13 +190,14 @@ export default function LiveChurchesPage() {
             </tbody>
           </table>
         </div>
+        </>
         )}
         <div className="border-t border-line px-4 py-2 text-xs text-ink-soft"><span className="num font-semibold text-ink">{num(view === 'board' ? scoped.length : rows.length)}</span> {(view === 'board' ? scoped.length : rows.length) === 1 ? 'church' : 'churches'}</div>
       </Panel>
 
-      <Drawer open={adding} onClose={() => setAdding(false)} title="Add a church">
+      <Sheet tall open={adding} onClose={() => setAdding(false)} title="Add a church">
         {adding && <AddChurch onDone={(id) => { setAdding(false); if (id) router.push(`/live/churches/${id}`); }} />}
-      </Drawer>
+      </Sheet>
 
     </>
   );

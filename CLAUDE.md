@@ -1,7 +1,7 @@
 # C127 Hub: handoff notes
 
 This file carries the context from the session that built this project. Read it
-before changing anything. Last updated 2026-11-18.
+before changing anything. Last updated 2026-12-05.
 
 ## What this is
 
@@ -121,7 +121,9 @@ Next.js 15 (App Router), React 19, TypeScript, Tailwind 3, Supabase
   churches is a list plus a full page per record (`[id]/page.tsx`). Every
   person, family and church named on any page is a link to its page
   (`components/live/links.tsx`). Moving between them uses the browser's own
-  back and forward buttons; Zane asked for in-app arrows to be removed. Lists
+  back and forward buttons; Zane asked for in-app arrows to be removed. On a
+  phone the top bar has a Back button instead, because the home-screen app
+  has no browser buttons (see "Phones and the home-screen app"). Lists
   keep their search and filters across navigation (`lib/live/sticky.ts`).
 - `components/ShellFrame.tsx` – the frame both views share, with the view
   switch; `Shell.tsx` is the Prototype's nav, `LiveShell.tsx` the Live tool's
@@ -363,7 +365,9 @@ by stage. Dragging a card changes the status or stage.
 ## Feedback
 
 A floating Feedback button sits in the bottom corner of every Live tool page
-(`components/live/FeedbackButton.tsx`). Anyone on the team can send an idea, a
+(`components/live/FeedbackButton.tsx`). On a phone it is the speech-bubble
+icon in the top bar and "Send feedback" under More, and the form opens as a
+sheet. Anyone on the team can send an idea, a
 problem or a question; it is saved with who sent it, the page they were on and
 what it was showing, and their screen size. `/live/feedback` lists it all with
 a status (New, In progress, Done, Not doing) and a private note, and the
@@ -437,7 +441,7 @@ against the real database: the first run and a restore test are still to do.
   staff user in a rolled-back transaction.
 
 Not tested: the script's `--load` path against the real project (it needs a
-password typed by a person), the Live tool at phone width or as a coach or advocate, removing a
+password typed by a person), the Live tool on a real phone or as a coach or advocate, removing a
 child, a failed save, Google sign-in (not built), any real C127 file through an
 importer.
 
@@ -489,6 +493,66 @@ Not tested in a browser on real data: everything in this section except the
 form, which was checked at phone width with the database calls stubbed.
 Still to do from the roadmap: the prayer request date (needs the family
 spreadsheet's column name), the family connect form (Betsey to send it).
+
+## Phones and the home-screen app
+
+Added 2026-12-05. Zane chose a home-screen web app over an App Store app for
+now, and asked for it to feel like the apps people already know. Everything
+here is for the Live tool, the two public forms and the sign-in page. The
+Prototype is unchanged.
+
+- **Where the layout switches.** The phone chrome and filter chips are used
+  below `lg` (1024px, `useIsMobile()` in `lib/live/mobile.ts`). Tables become
+  card lists below `md` (768px): each list page renders a
+  `<ul className="… md:hidden">` of cards and wraps its table in
+  `hidden … md:block`. A tablet gets the tab bar with the tables.
+- **`.phone-ui`** (`app/globals.css`) is the class that turns on 16px inputs
+  (so iOS does not zoom), 44px tap targets and bigger checkboxes. It is on the
+  Live shell, every sheet, the public forms and the sign-in page, and not on
+  the Prototype. `--topbar` is the height of the phone top bar, for anything
+  that sticks under it.
+- **Chrome** (`components/live/MobileChrome.tsx`, passed to `ShellFrame` as
+  `mobile`): a top bar (logo, or Back on a record page; the page title fades in
+  on scroll; feedback and search), a bottom tab bar (Today, Follow-ups,
+  Families, Churches, More) that hides while the keyboard is up, the More sheet
+  with every other page, and "search everything" across people, families and
+  churches. `PullToRefresh.tsx` re-reads the hub (`refresh()` in the store) on
+  a pull down, and after the app has been in the background for five minutes.
+- **Sheets** (`components/live/Sheet.tsx`): slide up from the bottom on a
+  phone and can be swiped down; the same component is the right-hand panel on
+  a computer. Use it for anything that opens over a list. `privateTitle` when
+  the title is someone's name.
+- **Filters** (`components/live/filters.tsx`): `FilterBar` lays filters out as
+  before on a computer, and on a phone as a sticky search box over a row of
+  chips that scrolls sideways; a chip opens its choices in a sheet (`Pop`).
+  `SelectFilter`, `ToggleFilter` and `SortChip` are the chip forms of a select,
+  a checkbox and the table's column sorting. `MultiFilter` and `DateFilter`
+  do both themselves.
+- **Boards** on a phone show one stage at a time, with a "Move to…" picker on
+  each card in place of dragging. Swipe actions on rows were left out on
+  purpose: they are easy to trigger by accident beside sideways scrolling.
+- **Record pages**: `QuickActions.tsx` gives Call, Text, Email, Directions and
+  Website buttons under the name. After a call, text or email the hub offers
+  to log it when the person comes back (`c127:log` event). The contact log is a
+  "Log a contact" button and a floating + that open a sheet
+  (`ContactLog.tsx`). Panels are reordered with `max-lg:contents` and
+  `max-lg:order-N` so who to call and the log come first.
+- **Installing**: `app/manifest.ts`, `public/icons/*`, `app/apple-icon.png`
+  and the `viewport` and `appleWebApp` settings in `app/layout.tsx` make "Add
+  to Home Screen" open the hub full screen at `/live`. `middleware.ts` lets
+  the manifest and icons through signed out. `InstallHint.tsx` on Today
+  explains how, once. There is no service worker and nothing works offline, on
+  purpose: C127's records should not be kept on a phone. The icon was cut from
+  the white logo; a sharper source file would improve it.
+- **Tracking**: a chip's label would include the value picked, so chips carry
+  `data-track` with the filter's name alone, and `lib/live/track.ts` reads that
+  first. Phone card lists and option lists are `data-private`.
+- **How it was checked**: no sign-in to the real hub was used. A small fake
+  Supabase server with invented rows stood in for the database
+  (`NEXT_PUBLIC_SUPABASE_URL` pointed at it for `next dev`), and every page was
+  opened in Chromium at 320, 390 and 768 wide, plus 1440 to confirm the
+  computer layout. Not checked: a real iPhone or Android phone, the installed
+  app, the map with real tiles, or real records.
 
 ## Family Get Connected form
 
